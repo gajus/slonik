@@ -504,7 +504,6 @@ export const createConnectionPool = ({
     // O(1) lookup: Try to get an idle connection from the queue
     // We iterate through the queue to skip old/destroyed connections, but typically this is just 1-2 iterations
     let idleConnection: ConnectionPoolClient | undefined;
-    let destroyedInLoop = 0;
 
     while (idleConnectionsQueue.length > 0) {
       const connection = idleConnectionsQueue.shift();
@@ -537,8 +536,6 @@ export const createConnectionPool = ({
       clearIdleTimer(connection);
 
       if (isConnectionTooOld(connection)) {
-        destroyedInLoop++;
-
         logger.debug(
           {
             connectionId: connection.id(),
@@ -589,7 +586,9 @@ export const createConnectionPool = ({
       return idleConnection;
     }
 
-    if (pendingConnections.size + activeConnectionCount() - destroyedInLoop < maximumPoolSize) {
+    // A connection that is being destroyed has already been removed from the pool's count (see `activeConnectionCount`),
+    // and any replacement that its destruction started is counted as pending.
+    if (pendingConnections.size + activeConnectionCount() < maximumPoolSize) {
       const newConnection = await addConnection(span).catch((error) => {
         // Clients that were queued while this connection was being established are served only
         // when a connection is released or destroyed. Without one, they would wait forever.
