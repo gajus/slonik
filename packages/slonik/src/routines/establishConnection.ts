@@ -30,6 +30,7 @@ const acquireConnection = async (
 
       poolClientStateMap.set(connection, {
         connectionId: generateUid(),
+        pendingQueries: new Set(),
         poolId: pool.id(),
         terminated: null,
         transactionDepth: null,

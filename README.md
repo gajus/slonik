@@ -340,6 +340,11 @@ connection.transaction(async (transactionConnection) => {
 
 This pattern ensures that the transaction is either committed or aborted the moment the promise is either resolved or rejected.
 
+A query that uses `transactionConnection` either runs inside of the transaction or does not run at all:
+
+- If the promise is rejected while other queries of the transaction are waiting (e.g. because one of the queries in `Promise.all` failed), then the queries that have not started are rejected with `UnexpectedStateError`.
+- If the promise is resolved while queries of the transaction are in progress (e.g. because of a missing `await`), then the transaction waits for them before it is committed. If any of them fails, then the transaction is aborted.
+
 > [!NOTE]
 > If you receive an error `UnexpectedForeignConnectionError`, then you are trying to execute a query using a connection that is not associated with the transaction. This error is thrown to prevent accidental unsafe transaction handling, e.g.
 >

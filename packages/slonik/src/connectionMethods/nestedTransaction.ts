@@ -1,5 +1,6 @@
 import { bindTransactionConnection } from "../binders/bindTransactionConnection.js";
 import { TRANSACTION_ROLLBACK_ERROR_PREFIX } from "../constants.js";
+import { createTransactionScope } from "../routines/createTransactionScope.js";
 import { getPoolClientState } from "../state.js";
 import type {
   DatabaseTransactionEventEmitter,
@@ -11,7 +12,7 @@ import { serializeError } from "serialize-error";
 
 const execNestedTransaction: InternalNestedTransactionFunction = async (
   parentLog,
-  connection,
+  parentScope,
   clientConfiguration,
   handler,
   newTransactionDepth,
@@ -19,6 +20,10 @@ const execNestedTransaction: InternalNestedTransactionFunction = async (
   eventEmitter?: DatabaseTransactionEventEmitter,
   transactionId?: string,
 ) => {
+  const { client: connection } = parentScope;
+
+  const poolClientState = getPoolClientState(connection);
+
   await connection.query("SAVEPOINT slonik_savepoint_" + String(newTransactionDepth));
 
   if (!eventEmitter || !transactionId) {
@@ -32,11 +37,17 @@ const execNestedTransaction: InternalNestedTransactionFunction = async (
     transactionId,
   });
 
+  const scope = createTransactionScope(connection, parentScope);
+
+  // If this is a retry, then a nested transaction of the previous attempt can still be in progress.
+  poolClientState.transactionDepth = newTransactionDepth;
+  poolClientState.transactionScope = scope;
+
   try {
     const result = await handler(
       bindTransactionConnection(
         parentLog,
-        connection,
+        scope,
         clientConfiguration,
         newTransactionDepth,
         eventEmitter,
@@ -44,15 +55,27 @@ const execNestedTransaction: InternalNestedTransactionFunction = async (
       ),
     );
 
+    // The handler can return before its queries end, e.g. because of a missing `await`.
+    await scope.complete();
+
     return result;
   } catch (error) {
+    await scope.abort();
+
+    // The parent transaction can end first, in which case it has rolled back the nested transaction too.
+    if (parentScope.hasEnded()) {
+      throw error;
+    }
+
     await connection.query("ROLLBACK TO SAVEPOINT slonik_savepoint_" + String(newTransactionDepth));
 
     if (eventEmitter && transactionId) {
-      eventEmitter.emit("rollbackToSavepoint", {
-        error: error as Error,
-        transactionDepth: newTransactionDepth,
-        transactionId,
+      scope.notify(() => {
+        eventEmitter.emit("rollbackToSavepoint", {
+          error: error as Error,
+          transactionDepth: newTransactionDepth,
+          transactionId,
+        });
       });
     }
 
@@ -71,7 +94,7 @@ type Awaited<T> = T extends PromiseLike<infer U> ? U : T;
 
 const retryNestedTransaction: InternalNestedTransactionFunction = async (
   parentLog,
-  connection,
+  parentScope,
   clientConfiguration,
   handler,
   transactionDepth,
@@ -79,7 +102,7 @@ const retryNestedTransaction: InternalNestedTransactionFunction = async (
   eventEmitter?: DatabaseTransactionEventEmitter,
   transactionId?: string,
 ) => {
-  const poolClientState = getPoolClientState(connection);
+  const poolClientState = getPoolClientState(parentScope.client);
 
   let remainingRetries = transactionRetryLimit ?? clientConfiguration.transactionRetryLimit;
   let attempt = 0;
@@ -99,7 +122,7 @@ const retryNestedTransaction: InternalNestedTransactionFunction = async (
 
       result = await execNestedTransaction(
         parentLog,
-        connection,
+        parentScope,
         clientConfiguration,
         handler,
         transactionDepth,
@@ -129,7 +152,7 @@ const retryNestedTransaction: InternalNestedTransactionFunction = async (
 
 export const nestedTransaction: InternalNestedTransactionFunction = async (
   parentLog,
-  connection,
+  parentScope,
   clientConfiguration,
   handler,
   transactionDepth,
@@ -137,7 +160,7 @@ export const nestedTransaction: InternalNestedTransactionFunction = async (
   eventEmitter?: DatabaseTransactionEventEmitter,
   transactionId?: string,
 ) => {
-  const poolClientState = getPoolClientState(connection);
+  const poolClientState = getPoolClientState(parentScope.client);
 
   const newTransactionDepth = transactionDepth + 1;
 
@@ -145,12 +168,21 @@ export const nestedTransaction: InternalNestedTransactionFunction = async (
     transactionId: generateUid(),
   });
 
+  const precedingQueries = parentScope.getPendingQueries();
+  const endNestedTransaction = parentScope.registerQuery();
+
   try {
     poolClientState.transactionDepth = newTransactionDepth;
 
+    // The queries that the parent transaction has issued must not become a part of the nested transaction. This does not
+    // wait for streams, because the nested transaction can be the consumer of a stream.
+    if (precedingQueries.length > 0) {
+      await Promise.allSettled(precedingQueries);
+    }
+
     return await execNestedTransaction(
       log,
-      connection,
+      parentScope,
       clientConfiguration,
       handler,
       newTransactionDepth,
@@ -170,7 +202,7 @@ export const nestedTransaction: InternalNestedTransactionFunction = async (
     if (shouldRetry) {
       return await retryNestedTransaction(
         parentLog,
-        connection,
+        parentScope,
         clientConfiguration,
         handler,
         newTransactionDepth,
@@ -182,6 +214,12 @@ export const nestedTransaction: InternalNestedTransactionFunction = async (
       throw error;
     }
   } finally {
-    poolClientState.transactionDepth = newTransactionDepth - 1;
+    endNestedTransaction();
+
+    // If the parent transaction has ended, then the connection can be in another transaction.
+    if (!parentScope.hasEnded()) {
+      poolClientState.transactionDepth = newTransactionDepth - 1;
+      poolClientState.transactionScope = parentScope;
+    }
   }
 };

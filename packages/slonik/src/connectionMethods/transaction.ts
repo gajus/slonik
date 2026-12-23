@@ -2,6 +2,7 @@ import { bindTransactionConnection } from "../binders/bindTransactionConnection.
 import { TRANSACTION_ROLLBACK_ERROR_PREFIX } from "../constants.js";
 import { transactionContext } from "../contexts/transactionContext.js";
 import type { TransactionContext } from "../contexts/transactionContext.js";
+import { createTransactionScope } from "../routines/createTransactionScope.js";
 import { getPoolClientState } from "../state.js";
 import type { DatabaseTransactionEventEmitter, InternalTransactionFunction } from "../types.js";
 import { BackendTerminatedError, UnexpectedStateError } from "@slonik/errors";
@@ -28,11 +29,19 @@ const execTransaction: InternalTransactionFunction = async (
     throw new UnexpectedStateError("Transaction context is required for transaction execution.");
   }
 
+  // The queries that were issued before the transaction, or at the same time, must not become a part of it. This does not
+  // wait for streams, because the transaction can be the consumer of a stream.
+  do {
+    await [...poolClientState.pendingQueries].at(-1);
+  } while (poolClientState.pendingQueries.size > 0);
+
   await connection.query(startStatement);
 
   context.open = true;
 
-  if (typeof poolClientState.transactionDepth !== "number") {
+  const { transactionDepth } = poolClientState;
+
+  if (typeof transactionDepth !== "number") {
     throw new UnexpectedStateError(
       "Cannot execute transaction without knowing the transaction depth.",
     );
@@ -44,17 +53,24 @@ const execTransaction: InternalTransactionFunction = async (
     );
   }
 
+  const scope = createTransactionScope(connection);
+
+  poolClientState.transactionScope = scope;
+
   try {
     const result = await handler(
       bindTransactionConnection(
         parentLog,
-        connection,
+        scope,
         clientConfiguration,
-        poolClientState.transactionDepth,
+        transactionDepth,
         eventEmitter,
         transactionId,
       ),
     );
+
+    // The handler can return before its queries end, e.g. because of a missing `await`.
+    await scope.complete();
 
     if (poolClientState.terminated) {
       throw new BackendTerminatedError(poolClientState.terminated);
@@ -65,15 +81,19 @@ const execTransaction: InternalTransactionFunction = async (
     // Closed before emitting the event, so that listeners can use other connections.
     context.open = false;
 
-    if (poolClientState.transactionDepth === 0) {
-      eventEmitter.emit("commit", {
-        transactionDepth: poolClientState.transactionDepth,
-        transactionId,
+    if (transactionDepth === 0) {
+      scope.notify(() => {
+        eventEmitter.emit("commit", {
+          transactionDepth,
+          transactionId,
+        });
       });
     }
 
     return result;
   } catch (error) {
+    await scope.abort();
+
     if (!poolClientState.terminated) {
       await connection.query("ROLLBACK");
 
@@ -89,10 +109,12 @@ const execTransaction: InternalTransactionFunction = async (
     // A retry opens the transaction again (see above).
     context.open = false;
 
-    eventEmitter.emit("rollback", {
-      error: error as Error,
-      transactionDepth: poolClientState.transactionDepth,
-      transactionId,
+    scope.notify(() => {
+      eventEmitter.emit("rollback", {
+        error: error as Error,
+        transactionDepth,
+        transactionId,
+      });
     });
 
     throw error;
@@ -128,6 +150,9 @@ const retryTransaction: InternalTransactionFunction = async (
         },
         "retrying transaction",
       );
+
+      // A nested transaction of the previous attempt can still be in progress.
+      poolClientState.transactionDepth = 0;
 
       result = await execTransaction(
         parentLog,
@@ -229,6 +254,7 @@ export const transaction: InternalTransactionFunction = async (
     } finally {
       poolClientState.transactionDepth = null;
       poolClientState.transactionId = null;
+      poolClientState.transactionScope = null;
 
       // In case the transaction ended without COMMIT or ROLLBACK, e.g. the connection was terminated.
       context.open = false;

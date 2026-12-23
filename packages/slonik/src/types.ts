@@ -1,4 +1,5 @@
 import type { ConnectionPoolClient } from "./factories/createConnectionPool.js";
+import type { TransactionScope } from "./routines/createTransactionScope.js";
 import type { IntegrityValidation } from "./routines/executeQuery.js";
 import type {
   DriverCommand,
@@ -290,7 +291,7 @@ export type Interceptor = {
 
 export type InternalNestedTransactionFunction = <T>(
   log: Logger,
-  connection: ConnectionPoolClient,
+  parentScope: TransactionScope,
   clientConfiguration: ClientConfiguration,
   handler: TransactionFunction<T>,
   transactionDepth: number,

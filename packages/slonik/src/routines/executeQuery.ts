@@ -153,6 +153,7 @@ const executeQueryInternal = async (
   integrityValidation?: IntegrityValidation,
   stream: boolean = false,
   queryOptions?: QueryOptions,
+  endQuery?: (error?: Error) => void,
 ): Promise<
   QueryResult<Record<string, PrimitiveValueExpression>> | StreamResult
   // eslint-disable-next-line complexity
@@ -351,6 +352,10 @@ const executeQueryInternal = async (
 
   poolClientState.activeQuery = activeQuery;
 
+  if (!stream) {
+    poolClientState.pendingQueries.add(activeQuery.promise);
+  }
+
   const queryWithContext = {
     executionContext,
     executionRoutine,
@@ -370,10 +375,14 @@ const executeQueryInternal = async (
 
         blockingPromise = null;
 
+        if (stream) {
+          // Lets a transaction that was issued at the same time start first, because it can be the consumer of the stream.
+          await null;
+        }
+
         connection.on("notice", noticeListener);
 
-        // eslint-disable-next-line require-atomic-updates
-        result = await executionRoutine(
+        const execution = executionRoutine(
           connection,
           actualQuery.sql,
           actualQuery.values,
@@ -381,6 +390,14 @@ const executeQueryInternal = async (
           actualQuery,
           queryOptions,
         );
+
+        if (stream) {
+          // A stream ends when its handler has consumed it. The transaction must not wait for the handler.
+          endQuery?.();
+        }
+
+        // eslint-disable-next-line require-atomic-updates
+        result = await execution;
       } catch (error) {
         const shouldRetry =
           typeof error.code === "string" &&
@@ -427,6 +444,8 @@ const executeQueryInternal = async (
     } finally {
       connection.off("notice", noticeListener);
 
+      poolClientState.pendingQueries.delete(activeQuery.promise);
+
       // If the query was cancelled while it waited for the previous query, then the next query waits for that query.
       activeQuery.resolve(blockingPromise);
     }
@@ -450,6 +469,8 @@ const executeQueryInternal = async (
 
     throw error;
   }
+
+  endQuery?.();
 
   if (!result) {
     throw new UnexpectedStateError("Expected query result to be returned.");
@@ -797,8 +818,12 @@ export const executeQuery = async (
   integrityValidation?: IntegrityValidation,
   queryOptions?: QueryOptions,
 ): Promise<QueryResult<Record<string, PrimitiveValueExpression>> | StreamResult> => {
-  if (!clientConfiguration.tracing) {
+  const execute = async () => {
+    let endQuery: ReturnType<NonNullable<ConnectionPoolClient["registerQuery"]>> | undefined;
+
     try {
+      endQuery = connection.registerQuery?.(stream);
+
       return await executeQueryInternal(
         connectionLogger,
         connection,
@@ -809,12 +834,22 @@ export const executeQuery = async (
         integrityValidation,
         stream,
         queryOptions,
+        endQuery,
       );
     } catch (error) {
       identifyFailedQuery(error, query.sql);
 
+      endQuery?.(error);
+
       throw error;
+    } finally {
+      // E.g. an interceptor produced the result.
+      endQuery?.();
     }
+  };
+
+  if (!clientConfiguration.tracing) {
+    return await execute();
   }
 
   return await tracer.startActiveSpan(
@@ -826,20 +861,8 @@ export const executeQuery = async (
     },
     async (span) => {
       try {
-        return await executeQueryInternal(
-          connectionLogger,
-          connection,
-          clientConfiguration,
-          query,
-          inheritedQueryId,
-          executionRoutine,
-          integrityValidation,
-          stream,
-          queryOptions,
-        );
+        return await execute();
       } catch (error) {
-        identifyFailedQuery(error, query.sql);
-
         span.recordException(error);
         span.setStatus({
           code: SpanStatusCode.ERROR,

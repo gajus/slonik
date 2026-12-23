@@ -49,6 +49,11 @@ export type ConnectionPoolClient = {
     values?: unknown[],
     queryOptions?: DriverQueryOptions,
   ) => Promise<DriverQueryResult>;
+  /**
+   * Must be called when a query is issued, i.e. before the query waits for its turn. Returns a function that must be
+   * called once the query has been executed. Only transactions keep track of their queries.
+   */
+  registerQuery?: (isStream: boolean) => (error?: Error) => void;
   release: () => Promise<void>;
   removeListener: DriverClientEventEmitter["removeListener"];
   state: () => DriverClientState;

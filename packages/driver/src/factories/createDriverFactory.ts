@@ -456,18 +456,17 @@ export const createDriverFactory = (setup: DriverSetup): DriverFactory => {
               throw new Error("Client is not acquired.");
             }
 
+            const queryPromise = query(sql, values, queryOptions);
+
+            activeQueryPromise = queryPromise;
+
             try {
-              activeQueryPromise = query(sql, values, queryOptions);
-
-              const result = await activeQueryPromise;
-
-              if (!activeQueryPromise) {
-                throw new Error("Expected `activeQueryPromise` to be set.");
-              }
-
-              return result;
+              return await queryPromise;
             } finally {
-              activeQueryPromise = null;
+              // If another query was issued in the meantime, then the client is active until that query ends.
+              if (activeQueryPromise === queryPromise) {
+                activeQueryPromise = null;
+              }
             }
           },
           release,

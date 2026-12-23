@@ -11,6 +11,7 @@ import { query as queryMethod } from "../connectionMethods/query.js";
 import { record } from "../connectionMethods/record.js";
 import { stream } from "../connectionMethods/stream.js";
 import { transaction } from "../connectionMethods/transaction.js";
+import { transactionContext } from "../contexts/transactionContext.js";
 import type { ConnectionPoolClient } from "../factories/createConnectionPool.js";
 import { createStartTransactionStatement } from "../routines/createStartTransactionStatement.js";
 import { getTransactionRetryLimit } from "../routines/getTransactionRetryLimit.js";
@@ -19,21 +20,36 @@ import type { ClientConfiguration, DatabasePoolConnection, Logger } from "../typ
 
 class BoundPoolConnection {
   parentLog: Logger;
-  connection: ConnectionPoolClient;
+  poolClient: ConnectionPoolClient;
   clientConfiguration: ClientConfiguration;
 
   constructor(
     parentLog: Logger,
-    connection: ConnectionPoolClient,
+    poolClient: ConnectionPoolClient,
     clientConfiguration: ClientConfiguration,
   ) {
     this.parentLog = parentLog;
-    this.connection = connection;
+    this.poolClient = poolClient;
     this.clientConfiguration = clientConfiguration;
   }
 
   get connectionId() {
-    return getPoolClientState(this.connection).connectionId;
+    return getPoolClientState(this.poolClient).connectionId;
+  }
+
+  private get connection() {
+    const { transactionId, transactionScope } = getPoolClientState(this.poolClient);
+
+    if (transactionScope) {
+      const context = transactionContext.getStore();
+
+      // A query that uses the connection inside of its transaction is a part of the transaction.
+      if (context?.open && context.transactionId === transactionId) {
+        return transactionScope.getClient();
+      }
+    }
+
+    return this.poolClient;
   }
 
   any(slonikSql, options) {
@@ -172,7 +188,7 @@ class BoundPoolConnection {
   async transaction(handler, options) {
     return await transaction(
       this.parentLog,
-      this.connection,
+      this.poolClient,
       this.clientConfiguration,
       handler,
       createStartTransactionStatement(options),

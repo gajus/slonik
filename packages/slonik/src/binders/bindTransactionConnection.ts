@@ -11,7 +11,7 @@ import { oneFirst } from "../connectionMethods/oneFirst.js";
 import { query as queryMethod } from "../connectionMethods/query.js";
 import { record } from "../connectionMethods/record.js";
 import { stream } from "../connectionMethods/stream.js";
-import type { ConnectionPoolClient } from "../factories/createConnectionPool.js";
+import type { TransactionScope } from "../routines/createTransactionScope.js";
 import { getTransactionRetryLimit } from "../routines/getTransactionRetryLimit.js";
 import { getPoolClientState } from "../state.js";
 import type { PoolClientState } from "../state.js";
@@ -25,7 +25,7 @@ import { InvalidInputError } from "@slonik/errors";
 
 class BoundTransactionConnection {
   parentLog: Logger;
-  connection: ConnectionPoolClient;
+  scope: TransactionScope;
   clientConfiguration: ClientConfiguration;
   transactionDepth: number;
   eventEmitter: DatabaseTransactionEventEmitter;
@@ -34,7 +34,7 @@ class BoundTransactionConnection {
 
   constructor(
     parentLog: Logger,
-    connection: ConnectionPoolClient,
+    scope: TransactionScope,
     clientConfiguration: ClientConfiguration,
     transactionDepth: number,
     eventEmitter: DatabaseTransactionEventEmitter,
@@ -42,7 +42,7 @@ class BoundTransactionConnection {
     poolClientState: PoolClientState,
   ) {
     this.parentLog = parentLog;
-    this.connection = connection;
+    this.scope = scope;
     this.clientConfiguration = clientConfiguration;
     this.transactionDepth = transactionDepth;
     this.eventEmitter = eventEmitter;
@@ -54,8 +54,14 @@ class BoundTransactionConnection {
     return this.poolClientState.connectionId;
   }
 
+  private get connection() {
+    return this.scope.getClient();
+  }
+
   private assertTransactionDepth() {
     if (this.transactionDepth !== this.poolClientState.transactionDepth) {
+      this.scope.assertNotEnded();
+
       throw new Error("Cannot run a query using parent transaction.");
     }
   }
@@ -218,7 +224,7 @@ class BoundTransactionConnection {
 
     return nestedTransaction(
       this.parentLog,
-      this.connection,
+      this.scope,
       this.clientConfiguration,
       handler,
       this.transactionDepth,
@@ -277,17 +283,17 @@ class BoundTransactionConnection {
 
 export const bindTransactionConnection = (
   parentLog: Logger,
-  connection: ConnectionPoolClient,
+  scope: TransactionScope,
   clientConfiguration: ClientConfiguration,
   transactionDepth: number,
   eventEmitter: DatabaseTransactionEventEmitter,
   transactionId: string,
 ): DatabaseTransactionConnection => {
-  const poolClientState = getPoolClientState(connection);
+  const poolClientState = getPoolClientState(scope.client);
 
   return new BoundTransactionConnection(
     parentLog,
-    connection,
+    scope,
     clientConfiguration,
     transactionDepth,
     eventEmitter,
