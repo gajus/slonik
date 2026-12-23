@@ -30,6 +30,11 @@ export type TransactionScope = {
    * them.
    */
   readonly getPendingQueries: () => ReadonlyArray<Promise<void>>;
+  /**
+   * The error of the query that made PostgreSQL abort the transaction. Does not matter if a later query succeeded, i.e. if
+   * the transaction recovered from the error by rolling back to a savepoint.
+   */
+  readonly getQueryError: () => Error | undefined;
   readonly hasEnded: () => boolean;
   /**
    * Emits an event about the end of the transaction. The queries that its listeners issue run after the transaction.
@@ -63,6 +68,7 @@ export const createTransactionScope = (
   const pendingStreams = new Set<Promise<void>>();
 
   let ended = false;
+  let queryError: Error | undefined;
   let runningQuery: null | Promise<unknown> = null;
 
   const hasEnded = () => {
@@ -109,7 +115,16 @@ export const createTransactionScope = (
       runningQuery = query;
 
       try {
-        return await query;
+        const result = await query;
+
+        queryError = undefined;
+
+        return result;
+      } catch (error) {
+        // The queries that follow fail too, because the transaction is aborted.
+        queryError ??= error;
+
+        throw error;
       } finally {
         if (runningQuery === query) {
           runningQuery = null;
@@ -120,7 +135,13 @@ export const createTransactionScope = (
     stream: (sql, values, streamOptions) => {
       assertNotEnded();
 
-      return connection.stream(sql, values, streamOptions);
+      const stream = connection.stream(sql, values, streamOptions);
+
+      stream.once("error", (error) => {
+        queryError ??= error;
+      });
+
+      return stream;
     },
   };
 
@@ -150,6 +171,9 @@ export const createTransactionScope = (
     },
     getPendingQueries: () => {
       return [...pendingQueries];
+    },
+    getQueryError: () => {
+      return queryError;
     },
     hasEnded,
     notify: (emit) => {

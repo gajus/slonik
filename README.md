@@ -345,6 +345,26 @@ A query that uses `transactionConnection` either runs inside of the transaction 
 - If the promise is rejected while other queries of the transaction are waiting (e.g. because one of the queries in `Promise.all` failed), then the queries that have not started are rejected with `UnexpectedStateError`.
 - If the promise is resolved while queries of the transaction are in progress (e.g. because of a missing `await`), then the transaction waits for them before it is committed. If any of them fails, then the transaction is aborted.
 
+If a query fails, then PostgreSQL aborts the entire transaction, even if the promise is resolved, e.g. because the error was caught. The transaction is then rejected with `UnexpectedStateError` (the `cause` is the error of the query), because none of its changes were saved. To recover from a failed query, run it in a [nested transaction](#transaction-nesting) and catch the error of the nested transaction:
+
+```ts
+await connection.transaction(async (transactionConnection) => {
+  await transactionConnection.query(sql.typeAlias("void")`INSERT INTO foo (bar) VALUES ('baz')`);
+
+  try {
+    await transactionConnection.transaction(async (nestedTransactionConnection) => {
+      await nestedTransactionConnection.query(
+        sql.typeAlias("void")`INSERT INTO qux (quux) VALUES ('quuz')`,
+      );
+    });
+  } catch (error) {
+    if (!(error instanceof UniqueIntegrityConstraintViolationError)) {
+      throw error;
+    }
+  }
+});
+```
+
 > [!NOTE]
 > If you receive an error `UnexpectedForeignConnectionError`, then you are trying to execute a query using a connection that is not associated with the transaction. This error is thrown to prevent accidental unsafe transaction handling, e.g.
 >

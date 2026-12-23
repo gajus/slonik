@@ -76,7 +76,15 @@ const execTransaction: InternalTransactionFunction = async (
       throw new BackendTerminatedError(poolClientState.terminated);
     }
 
-    await connection.query("COMMIT");
+    const { command } = await connection.query("COMMIT");
+
+    // PostgreSQL does not report an error if it rolls back the transaction, because one of its queries failed.
+    if (command === "ROLLBACK") {
+      throw new UnexpectedStateError(
+        "Cannot commit the transaction, because one of its queries failed. To recover from a failed query, run it in a nested transaction and catch the error of the nested transaction.",
+        { cause: scope.getQueryError() },
+      );
+    }
 
     // Closed before emitting the event, so that listeners can use other connections.
     context.open = false;

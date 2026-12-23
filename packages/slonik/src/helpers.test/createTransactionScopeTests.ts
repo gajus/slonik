@@ -22,6 +22,11 @@ const transactionEndedError = {
   message: "Cannot run a query, because its transaction has ended.",
 };
 
+const transactionAbortedError = {
+  instanceOf: UnexpectedStateError,
+  message: /^Cannot commit the transaction, because one of its queries failed\./u,
+};
+
 const noRows = sql.unsafe`SELECT 1 WHERE false`;
 
 const divisionByZero = sql.unsafe`SELECT 1 / 0`;
@@ -704,6 +709,139 @@ export const createTransactionScopeTests = (
     );
 
     await assertEntries([]);
+  });
+
+  for (const [description, fail] of [
+    [
+      "query",
+      async (transaction) => {
+        await transaction.query(divisionByZero);
+      },
+    ],
+    [
+      "stream",
+      async (transaction) => {
+        await transaction.stream(divisionByZero, (stream) => {
+          stream.resume();
+        });
+      },
+    ],
+  ] as ReadonlyArray<[string, (transaction: DatabaseTransactionConnection) => Promise<void>]>) {
+    test(`rejects the transaction if the handler catches the error of a ${description}`, async (t) => {
+      const { assertEntries, insert, pool } = await setup(t);
+
+      const events: string[] = [];
+
+      let queryError: Error | undefined;
+
+      const error = await t.throwsAsync(
+        pool.transaction(async (transaction) => {
+          transaction.on("commit", () => {
+            events.push("commit");
+          });
+
+          transaction.on("rollback", () => {
+            events.push("rollback");
+          });
+
+          await insert(transaction, "a");
+
+          queryError = await t.throwsAsync(fail(transaction), { message: "division by zero" });
+
+          // Fails, because the transaction is aborted.
+          await t.throwsAsync(insert(transaction, "b"));
+        }),
+        transactionAbortedError,
+      );
+
+      t.is(error?.cause, queryError);
+      t.deepEqual(events, ["rollback"]);
+
+      await assertEntries([]);
+    });
+  }
+
+  test("rejects the transaction if the handler of a nested transaction catches the error of a query", async (t) => {
+    const { assertEntries, insert, pool } = await setup(t);
+
+    let queryError: Error | undefined;
+
+    const error = await t.throwsAsync(
+      pool.transaction(async (transaction) => {
+        await insert(transaction, "a");
+
+        await transaction.transaction(async (nestedTransaction) => {
+          queryError = await t.throwsAsync(nestedTransaction.query(divisionByZero));
+        });
+      }),
+      transactionAbortedError,
+    );
+
+    t.is(error?.cause, queryError);
+
+    await assertEntries([]);
+  });
+
+  test("commits a transaction that recovers from the error of a query", async (t) => {
+    const { assertEntries, insert, pool } = await setup(t);
+
+    await pool.transaction(async (transaction) => {
+      await insert(transaction, "a");
+
+      await t.throwsAsync(
+        transaction.transaction(async (nestedTransaction) => {
+          await nestedTransaction.query(divisionByZero);
+        }),
+      );
+
+      await transaction.query(sql.unsafe`SAVEPOINT custom`);
+      await t.throwsAsync(transaction.query(divisionByZero));
+      await transaction.query(sql.unsafe`ROLLBACK TO SAVEPOINT custom`);
+    });
+
+    await assertEntries(["a"]);
+  });
+
+  test("identifies the query because of which the transaction cannot be committed", async (t) => {
+    const { assertEntries, insert, pool } = await setup(t);
+
+    let queryError: Error | undefined;
+
+    const error = await t.throwsAsync(
+      pool.transaction(async (transaction) => {
+        await insert(transaction, "a");
+
+        // The transaction recovers from this error.
+        await transaction.query(sql.unsafe`SAVEPOINT custom`);
+        await t.throwsAsync(transaction.query(divisionByZero));
+        await transaction.query(sql.unsafe`ROLLBACK TO SAVEPOINT custom`);
+
+        queryError = await t.throwsAsync(transaction.query(sql.unsafe`SELECT 'a'::int4`));
+      }),
+      transactionAbortedError,
+    );
+
+    t.is(error?.cause, queryError);
+
+    await assertEntries([]);
+  });
+
+  test("retries a transaction if the handler catches a serialization failure", async (t) => {
+    const { assertEntries, insert, pool } = await setup(t);
+
+    let attempt = 0;
+
+    await pool.transaction(async (transaction) => {
+      attempt++;
+
+      await insert(transaction, `attempt ${attempt}`);
+
+      if (attempt === 1) {
+        await t.throwsAsync(transaction.query(serializationFailure));
+      }
+    });
+
+    await assertEntries(["attempt 2"]);
   });
 
   test("rolls back the nested transaction if a query that the handler does not wait for fails", async (t) => {
