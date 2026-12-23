@@ -1,5 +1,14 @@
 # slonik-sql-tag-raw
 
+## 49.17.1
+
+### Patch Changes
+
+- [#840](https://github.com/gajus/slonik/pull/840) [`6b3b3e1`](https://github.com/gajus/slonik/commit/6b3b3e18eb5e7e07be5ffa601341d239df197a39) Thanks [@imeerkhurram](https://github.com/imeerkhurram)! - fix: `raw` no longer throws when the query starts with a named parameter, e.g. `raw(":foo, :bar", { bar: "BAR", foo: "FOO" })`.
+
+- Updated dependencies []:
+  - @slonik/sql-tag@49.17.1
+
 ## 49.17.0
 
 ### Patch Changes
