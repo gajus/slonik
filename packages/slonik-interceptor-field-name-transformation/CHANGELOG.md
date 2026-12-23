@@ -1,5 +1,7 @@
 # slonik-interceptor-field-name-transformation
 
+## 49.16.0
+
 ## 49.15.0
 
 ## 49.14.0
