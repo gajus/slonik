@@ -1,5 +1,18 @@
 # slonik
 
+## 49.16.1
+
+### Patch Changes
+
+- [#834](https://github.com/gajus/slonik/pull/834) [`eef8398`](https://github.com/gajus/slonik/commit/eef8398712a685d5109ac1c80f075a80e0639fa6) Thanks [@inj-src](https://github.com/inj-src)! - fix: the pool no longer exceeds `maxPoolSize` when `acquire` evicts idle connections that are older than `maximumConnectionAge` and `minPoolSize` makes the pool replace them.
+
+- Updated dependencies []:
+  - @slonik/driver@49.16.1
+  - @slonik/errors@49.16.1
+  - @slonik/pg-driver@49.16.1
+  - @slonik/sql-tag@49.16.1
+  - @slonik/utilities@49.16.1
+
 ## 49.16.0
 
 ### Minor Changes
