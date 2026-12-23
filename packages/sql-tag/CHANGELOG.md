@@ -1,5 +1,17 @@
 # @slonik/sql-tag
 
+## 49.16.0
+
+### Minor Changes
+
+- [`6f41667`](https://github.com/gajus/slonik/commit/6f416673a8d6351a8d95e5752d36b5861defd062) Thanks [@gajus](https://github.com/gajus)! - fix: `sql.and` and `sql.or` no longer accept numbers and strings as members. A condition such as `age && sql.fragment…` evaluates to `0` when `age` is `0`, and `0` was bound as a value (`WHERE $1`), so the query silently returned no rows. The types now reject such members, and they throw `InvalidInputError` at runtime. Compare the value explicitly instead, e.g. `age !== undefined && sql.fragment…`. Code that passes members typed as `ValueExpression` no longer compiles; type them as `SqlToken` instead.
+
+### Patch Changes
+
+- Updated dependencies [[`579beb0`](https://github.com/gajus/slonik/commit/579beb0b85b81c9c5e9a749f80c721c77bada41e)]:
+  - @slonik/errors@49.16.0
+  - @slonik/types@49.16.0
+
 ## 49.15.0
 
 ### Patch Changes

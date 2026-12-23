@@ -1,5 +1,24 @@
 # slonik
 
+## 49.16.0
+
+### Minor Changes
+
+- [`6f41667`](https://github.com/gajus/slonik/commit/6f416673a8d6351a8d95e5752d36b5861defd062) Thanks [@gajus](https://github.com/gajus)! - fix: `sql.and` and `sql.or` no longer accept numbers and strings as members. A condition such as `age && sql.fragment…` evaluates to `0` when `age` is `0`, and `0` was bound as a value (`WHERE $1`), so the query silently returned no rows. The types now reject such members, and they throw `InvalidInputError` at runtime. Compare the value explicitly instead, e.g. `age !== undefined && sql.fragment…`. Code that passes members typed as `ValueExpression` no longer compiles; type them as `SqlToken` instead.
+
+- [`579beb0`](https://github.com/gajus/slonik/commit/579beb0b85b81c9c5e9a749f80c721c77bada41e) Thanks [@gajus](https://github.com/gajus)! - fix: `StatementTimeoutError` extends `StatementCancelledError` again, as documented. It stopped extending it in v35, so code that handles `StatementCancelledError` did not handle statement timeouts. If you handle the two errors differently, check for `StatementTimeoutError` first.
+
+### Patch Changes
+
+- [`d2822d1`](https://github.com/gajus/slonik/commit/d2822d125c60cc4c51b6f2b97fc07a1f16073297) Thanks [@gajus](https://github.com/gajus)! - fix: queries created using `sql.prepared` no longer fail with `prepared statement "…" does not exist` (or `Prepared statements must be unique`) when they use a connection that was returned to the pool. Releasing a connection runs `DISCARD ALL`, which deallocates its prepared statements, but the driver assumed that they still exist. Now the driver prepares them again. This also applies to `DEALLOCATE ALL`.
+
+- Updated dependencies [[`d2822d1`](https://github.com/gajus/slonik/commit/d2822d125c60cc4c51b6f2b97fc07a1f16073297), [`6f41667`](https://github.com/gajus/slonik/commit/6f416673a8d6351a8d95e5752d36b5861defd062), [`579beb0`](https://github.com/gajus/slonik/commit/579beb0b85b81c9c5e9a749f80c721c77bada41e)]:
+  - @slonik/pg-driver@49.16.0
+  - @slonik/sql-tag@49.16.0
+  - @slonik/errors@49.16.0
+  - @slonik/driver@49.16.0
+  - @slonik/utilities@49.16.0
+
 ## 49.15.0
 
 ### Minor Changes

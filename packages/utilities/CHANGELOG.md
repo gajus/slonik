@@ -1,5 +1,13 @@
 # @slonik/utilities
 
+## 49.16.0
+
+### Patch Changes
+
+- Updated dependencies [[`579beb0`](https://github.com/gajus/slonik/commit/579beb0b85b81c9c5e9a749f80c721c77bada41e)]:
+  - @slonik/errors@49.16.0
+  - @slonik/types@49.16.0
+
 ## 49.15.0
 
 ### Patch Changes

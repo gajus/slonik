@@ -1,5 +1,16 @@
 # @slonik/errors
 
+## 49.16.0
+
+### Minor Changes
+
+- [`579beb0`](https://github.com/gajus/slonik/commit/579beb0b85b81c9c5e9a749f80c721c77bada41e) Thanks [@gajus](https://github.com/gajus)! - fix: `StatementTimeoutError` extends `StatementCancelledError` again, as documented. It stopped extending it in v35, so code that handles `StatementCancelledError` did not handle statement timeouts. If you handle the two errors differently, check for `StatementTimeoutError` first.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @slonik/types@49.16.0
+
 ## 49.15.0
 
 ### Minor Changes
