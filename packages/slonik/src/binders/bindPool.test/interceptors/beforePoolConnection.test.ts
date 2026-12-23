@@ -51,8 +51,10 @@ test("`beforePoolConnection` that returns a pool runs the transaction using that
     return "bar";
   };
 
-  t.is(await pool.transaction(handler, { retryLimit: 3 }), "foo");
-  t.deepEqual(transaction.firstCall.args, [handler, { retryLimit: 3 }]);
+  const options = { isolationLevel: "SERIALIZABLE", readOnly: true, retryLimit: 3 } as const;
+
+  t.is(await pool.transaction(handler, options), "foo");
+  t.deepEqual(transaction.firstCall.args, [handler, options]);
 
   // Deprecated: the retry limit as the second argument.
   t.is(await pool.transaction(handler, 2), "foo");

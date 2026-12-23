@@ -153,7 +153,10 @@ export type CommonQueryMethods = {
   readonly record: QueryRecordFunction;
   readonly stream: StreamFunction;
   readonly transaction: {
-    <T>(handler: TransactionFunction<T>, options?: TransactionOptions): Promise<T>;
+    <T>(
+      handler: TransactionFunction<T>,
+      options?: Pick<TransactionOptions, "retryLimit">,
+    ): Promise<T>;
     /**
      * @deprecated Use `transaction(handler, { retryLimit })` instead.
      */
@@ -187,10 +190,12 @@ export type DatabasePool = CommonQueryMethods &
     readonly connect: <T>(connectionRoutine: ConnectionRoutine<T>) => Promise<T>;
     readonly end: () => Promise<void>;
     readonly state: () => PoolState;
+    readonly transaction: TransactionWithModesFunction;
   };
 
 export type DatabasePoolConnection = CommonQueryMethods & {
   readonly connectionId: string;
+  readonly transaction: TransactionWithModesFunction;
 };
 
 export type DatabasePoolEventEmitter = StrictEventEmitter<
@@ -320,6 +325,7 @@ export type InternalTransactionFunction = <T>(
   connection: ConnectionPoolClient,
   clientConfiguration: ClientConfiguration,
   handler: TransactionFunction<T>,
+  startStatement: string,
   transactionRetryLimit?: number,
   eventEmitter?: DatabaseTransactionEventEmitter,
   transactionId?: string,
@@ -428,6 +434,19 @@ export type StreamResult = {
 };
 
 export type TransactionOptions = {
+  /**
+   * Isolation level of the transaction. (Default: `default_transaction_isolation` of the database, i.e. "READ COMMITTED" unless it was changed)
+   * @see https://www.postgresql.org/docs/current/transaction-iso.html
+   */
+  readonly isolationLevel?:
+    | "READ COMMITTED"
+    | "READ UNCOMMITTED"
+    | "REPEATABLE READ"
+    | "SERIALIZABLE";
+  /**
+   * Whether the database rejects queries that write. (Default: `default_transaction_read_only` of the database, i.e. `false` unless it was changed)
+   */
+  readonly readOnly?: boolean;
   /**
    * Number of times the transaction is retried if it fails with a Transaction Rollback class
    * error. (Default: `transactionRetryLimit` of the client configuration)
@@ -548,5 +567,17 @@ type StreamFunction = <T extends StandardSchemaV1>(
 ) => Promise<StreamResult>;
 
 type TransactionFunction<T> = (connection: DatabaseTransactionConnection) => Promise<T>;
+
+/**
+ * An overload of `CommonQueryMethods["transaction"]` for connections that are not in a transaction. The transactions of
+ * other connections are nested, i.e. they use the modes of their parent transaction.
+ *
+ * It must remain an additional overload: TypeScript can only call `transaction` of a union of connections (e.g.
+ * `DatabasePool | DatabaseTransactionConnection`) using the overloads that all of them have.
+ */
+type TransactionWithModesFunction = <T>(
+  handler: TransactionFunction<T>,
+  options: TransactionOptions,
+) => Promise<T>;
 
 export type { Logger } from "roarr";

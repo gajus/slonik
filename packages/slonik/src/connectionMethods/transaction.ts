@@ -14,6 +14,7 @@ const execTransaction: InternalTransactionFunction = async (
   connection,
   clientConfiguration,
   handler,
+  startStatement,
   transactionRetryLimit,
   eventEmitter?: DatabaseTransactionEventEmitter,
   transactionId?: string,
@@ -27,7 +28,7 @@ const execTransaction: InternalTransactionFunction = async (
     throw new UnexpectedStateError("Transaction context is required for transaction execution.");
   }
 
-  await connection.query("START TRANSACTION");
+  await connection.query(startStatement);
 
   context.open = true;
 
@@ -105,6 +106,7 @@ const retryTransaction: InternalTransactionFunction = async (
   connection,
   clientConfiguration,
   handler,
+  startStatement,
   transactionRetryLimit,
   eventEmitter?: DatabaseTransactionEventEmitter,
   transactionId?: string,
@@ -132,6 +134,7 @@ const retryTransaction: InternalTransactionFunction = async (
         connection,
         clientConfiguration,
         handler,
+        startStatement,
         transactionRetryLimit,
         eventEmitter,
         transactionId,
@@ -161,6 +164,7 @@ export const transaction: InternalTransactionFunction = async (
   connection,
   clientConfiguration,
   handler,
+  startStatement,
   transactionRetryLimit,
 ) => {
   const transactionId = generateUid();
@@ -194,6 +198,7 @@ export const transaction: InternalTransactionFunction = async (
         connection,
         clientConfiguration,
         handler,
+        startStatement,
         transactionRetryLimit,
         eventEmitter,
         transactionId,
@@ -213,6 +218,7 @@ export const transaction: InternalTransactionFunction = async (
           connection,
           clientConfiguration,
           handler,
+          startStatement,
           transactionRetryLimit,
           eventEmitter,
           transactionId,

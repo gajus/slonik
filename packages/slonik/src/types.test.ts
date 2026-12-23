@@ -3,8 +3,15 @@
  * a type-level tests to ensure the typings don't regress.
  */
 
-import { createPool, createSqlTag } from "./index.js";
-import type { QueryResult } from "./types.js";
+import { createPool, createSqlTag, sql } from "./index.js";
+import type {
+  CommonQueryMethods,
+  DatabasePool,
+  DatabasePoolConnection,
+  DatabaseTransactionConnection,
+  QueryResult,
+  TransactionOptions,
+} from "./types.js";
 import test from "ava";
 import { expectTypeOf } from "expect-type";
 import { z } from "zod";
@@ -17,6 +24,42 @@ const ZodRow = z.object({
   bar: z.boolean(),
   foo: z.string(),
 });
+
+export const transactionOptions = async (
+  pool: DatabasePool,
+  connection: DatabasePoolConnection,
+  transaction: DatabaseTransactionConnection,
+  options: TransactionOptions,
+): Promise<void> => {
+  const handler = async (parameter: CommonQueryMethods) => {
+    return await parameter.exists(sql.unsafe``);
+  };
+
+  expectTypeOf(await pool.transaction(handler)).toEqualTypeOf<boolean>();
+  expectTypeOf(await pool.transaction(handler, options)).toEqualTypeOf<boolean>();
+  expectTypeOf(await connection.transaction(handler, options)).toEqualTypeOf<boolean>();
+  expectTypeOf(await transaction.transaction(handler, { retryLimit: 1 })).toEqualTypeOf<boolean>();
+
+  // @ts-expect-error - Isolation levels are uppercase.
+  await pool.transaction(handler, { isolationLevel: "serializable" });
+
+  // @ts-expect-error - A nested transaction uses the modes of its parent transaction.
+  await transaction.transaction(handler, { readOnly: true });
+
+  // The options that every connection has can be used without knowing which connection it is.
+  const anyConnection = pool as
+    | DatabasePool
+    | DatabasePoolConnection
+    | DatabaseTransactionConnection;
+
+  expectTypeOf(await anyConnection.transaction(handler)).toEqualTypeOf<boolean>();
+  expectTypeOf(
+    await anyConnection.transaction(handler, { retryLimit: 1 }),
+  ).toEqualTypeOf<boolean>();
+
+  // @ts-expect-error - The transaction could be nested.
+  await anyConnection.transaction(handler, { readOnly: true });
+};
 
 export const queryMethods = async (): Promise<void> => {
   const client = await createPool("");

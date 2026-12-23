@@ -22,6 +22,7 @@ Read: [Stop using Knex.js](https://medium.com/@gajus/bf410349856c)
 - [Safe connection handling](#protecting-against-unsafe-connection-handling).
 - [Safe transaction handling](#protecting-against-unsafe-transaction-handling).
 - [Safe value interpolation](#protecting-against-unsafe-value-interpolation).
+- [Transaction modes](#transaction-modes).
 - [Transaction nesting](#transaction-nesting).
 - [Transaction events](#transaction-events).
 - [Transaction retrying](#transaction-retrying).
@@ -892,7 +893,7 @@ Other differences are primarily in how the equivalent features are implemented, 
 | [formatting filters](https://github.com/vitaly-t/pg-promise#nested-named-parameters)     | Slonik tagged template [value expressions](https://github.com/gajus/slonik#value-placeholders) to construct query fragments and bind parameter values.                           |
 | [Query files](https://github.com/vitaly-t/pg-promise#query-files).                       | Use [`slonik-sql-tag-raw`](https://github.com/gajus/slonik-sql-tag-raw).                                                                                                         |
 | [Tasks](https://github.com/vitaly-t/pg-promise#tasks).                                   | Use [`pool.connect`](https://github.com/gajus/slonik#create-connection).                                                                                                         |
-| Configurable transactions.                                                               | Not available in Slonik. Track [this issue](https://github.com/gajus/slonik/issues/30).                                                                                          |
+| Configurable transactions.                                                               | Use the [options of `transaction`](https://github.com/gajus/slonik#transaction-modes).                                                                                           |
 | Events.                                                                                  | Use [interceptors](https://github.com/gajus/slonik#interceptors).                                                                                                                |
 
 When weighting which abstraction to use, it would be unfair not to consider that `pg-promise` is a mature project with dozens of contributors. Meanwhile, Slonik is a young project (started in March 2017) that until recently was developed without active community input. However, if you do support the unique features that Slonik adds, the opinionated API design, and are not afraid of adopting a technology in its young days, then I warmly invite you to adopt Slonik and become a contributor to what I intend to make the standard PostgreSQL client in the Node.js community.
@@ -2914,6 +2915,33 @@ const result = await connection.transaction(async (transactionConnection) => {
 
 result === "FOO";
 ```
+
+#### Transaction modes
+
+Use the `isolationLevel` and `readOnly` options to set the [modes](https://www.postgresql.org/docs/current/sql-set-transaction.html) of a transaction, e.g.
+
+```ts
+const report = await pool.transaction(
+  async (transactionConnection) => {
+    return {
+      invoices: await transactionConnection.any(sql.unsafe`SELECT id, amount FROM invoice`),
+      total: await transactionConnection.oneFirst(sql.unsafe`SELECT sum(amount) FROM invoice`),
+    };
+  },
+  {
+    isolationLevel: "REPEATABLE READ",
+    readOnly: true,
+  },
+);
+```
+
+- `isolationLevel` is `"READ COMMITTED"`, `"READ UNCOMMITTED"`, `"REPEATABLE READ"` or `"SERIALIZABLE"`. PostgreSQL can abort a `REPEATABLE READ` or `SERIALIZABLE` transaction that conflicts with another transaction. Slonik [retries](#transaction-retrying) such a transaction using the same modes.
+- `readOnly` is a boolean. If it is `true`, then PostgreSQL rejects queries that write. If it is `false`, then the transaction can write even if transactions are read-only by default.
+
+The modes that are not specified depend on the `default_transaction_isolation` and `default_transaction_read_only` settings of the database.
+
+> [!NOTE]
+> [Nested transactions](#transaction-nesting) do not accept these options, because they use the modes of their parent transaction. A function that uses the options must accept `DatabasePool` or `DatabasePoolConnection` instead of `CommonQueryMethods`, which can be a connection that is already in a transaction.
 
 #### Transaction nesting
 

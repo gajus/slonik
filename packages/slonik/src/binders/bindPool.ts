@@ -1,6 +1,7 @@
 import { transaction } from "../connectionMethods/transaction.js";
 import { createConnection } from "../factories/createConnection.js";
 import type { ConnectionPool } from "../factories/createConnectionPool.js";
+import { createStartTransactionStatement } from "../routines/createStartTransactionStatement.js";
 import { getTransactionRetryLimit } from "../routines/getTransactionRetryLimit.js";
 import type {
   ClientConfiguration,
@@ -229,8 +230,11 @@ export const bindPool = (
         options?.signal,
       );
     },
-    transaction: (transactionHandler, options) => {
-      return createConnection(
+    transaction: async (transactionHandler, options) => {
+      // Rejects invalid options before a connection is acquired.
+      const startStatement = createStartTransactionStatement(options);
+
+      return await createConnection(
         parentLog,
         pool,
         clientConfiguration,
@@ -241,6 +245,7 @@ export const bindPool = (
             connection,
             clientConfiguration,
             transactionHandler,
+            startStatement,
             getTransactionRetryLimit(options),
           );
         },

@@ -21,6 +21,7 @@ import type {
   DatabaseTransactionEventEmitter,
   Logger,
 } from "../types.js";
+import { InvalidInputError } from "@slonik/errors";
 
 class BoundTransactionConnection {
   parentLog: Logger;
@@ -206,6 +207,15 @@ class BoundTransactionConnection {
 
   transaction(handler, options) {
     this.assertTransactionDepth();
+
+    if (options?.isolationLevel !== undefined || options?.readOnly !== undefined) {
+      return Promise.reject(
+        new InvalidInputError(
+          "isolationLevel and readOnly are not supported by nested transactions. A nested transaction uses the modes of its parent transaction.",
+        ),
+      );
+    }
+
     return nestedTransaction(
       this.parentLog,
       this.connection,

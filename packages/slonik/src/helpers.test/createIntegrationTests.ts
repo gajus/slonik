@@ -26,13 +26,14 @@ import {
   UniqueIntegrityConstraintViolationError,
 } from "../index.js";
 import type {
+  CommonQueryMethods,
   DatabasePool,
-  DatabaseTransactionConnection,
   DriverTypeParser,
   Interceptor,
   Query,
   QueryContext,
   QueryResultRow,
+  TransactionOptions,
 } from "../index.js";
 import { createErrorWithCode } from "./createErrorWithCode.js";
 import type { TestContextType } from "./createTestRunner.js";
@@ -2211,32 +2212,161 @@ export const createIntegrationTests = (
     );
   });
 
-  type IsolationLevel = "READ COMMITTED" | "READ UNCOMMITTED" | "REPEATABLE READ" | "SERIALIZABLE";
-
-  const setIsolationLevel = async (
-    transaction: DatabaseTransactionConnection,
-    isolationLevel: IsolationLevel,
-  ) => {
-    if (isolationLevel === "READ UNCOMMITTED") {
-      await transaction.query(sql.unsafe`
-        SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
-      `);
-    } else if (isolationLevel === "READ COMMITTED") {
-      await transaction.query(sql.unsafe`
-        SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
-      `);
-    } else if (isolationLevel === "REPEATABLE READ") {
-      await transaction.query(sql.unsafe`
-        SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
-      `);
-    } else if (isolationLevel === "SERIALIZABLE") {
-      await transaction.query(sql.unsafe`
-        SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
-      `);
-    } else {
-      throw new Error("Invalid isolation level");
-    }
+  const getTransactionModes = async (connection: CommonQueryMethods) => {
+    return await connection.one(sql.unsafe`
+      SELECT
+        current_setting('transaction_isolation') AS isolation_level,
+        current_setting('transaction_read_only') AS read_only
+    `);
   };
+
+  const defaultTransactionModes = { isolation_level: "read committed", read_only: "off" };
+
+  for (const [description, runTransaction] of Object.entries({
+    connection: async (pool: DatabasePool, options?: TransactionOptions) => {
+      return await pool.connect(async (connection) => {
+        return await connection.transaction(getTransactionModes, options);
+      });
+    },
+    pool: async (pool: DatabasePool, options?: TransactionOptions) => {
+      return await pool.transaction(getTransactionModes, options);
+    },
+  })) {
+    test(`isolationLevel and readOnly apply to a single transaction (${description})`, async (t) => {
+      const pool = await createPool(t.context.dsn, {
+        driverFactory,
+        maxPoolSize: 1,
+      });
+
+      t.deepEqual(await runTransaction(pool), defaultTransactionModes);
+      t.deepEqual(await runTransaction(pool, { isolationLevel: "SERIALIZABLE", readOnly: true }), {
+        isolation_level: "serializable",
+        read_only: "on",
+      });
+      t.deepEqual(await runTransaction(pool, { isolationLevel: "REPEATABLE READ" }), {
+        isolation_level: "repeatable read",
+        read_only: "off",
+      });
+      t.deepEqual(await runTransaction(pool, { retryLimit: 1 }), defaultTransactionModes);
+
+      await pool.end();
+    });
+
+    test(`rejects a transaction with invalid modes (${description})`, async (t) => {
+      const pool = await createPool(t.context.dsn, {
+        driverFactory,
+      });
+
+      await t.throwsAsync(
+        runTransaction(pool, {
+          isolationLevel: "SERIALIZABLE; DROP TABLE person" as "SERIALIZABLE",
+        }),
+        { instanceOf: InvalidInputError },
+      );
+
+      t.true(await pool.oneFirst(sql.unsafe`SELECT to_regclass('person') IS NOT NULL`));
+
+      await pool.end();
+    });
+  }
+
+  test("a read-only transaction rejects queries that write", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    const error = await t.throwsAsync(
+      pool.transaction(
+        async (transaction) => {
+          await transaction.query(sql.unsafe`INSERT INTO person (name) VALUES ('foo')`);
+        },
+        { readOnly: true },
+      ),
+      { instanceOf: DatabaseError },
+    );
+
+    // read_only_sql_transaction
+    t.is(error?.code, "25006");
+
+    await pool.end();
+  });
+
+  test("readOnly can allow a transaction to write if transactions are read-only by default", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    await pool.connect(async (connection) => {
+      await connection.query(sql.unsafe`SET default_transaction_read_only = on`);
+
+      const insertPerson = async (transaction: CommonQueryMethods) => {
+        await transaction.query(sql.unsafe`INSERT INTO person (name) VALUES ('foo')`);
+      };
+
+      await t.throwsAsync(connection.transaction(insertPerson), { instanceOf: DatabaseError });
+      await t.notThrowsAsync(connection.transaction(insertPerson, { readOnly: false }));
+    });
+
+    await pool.end();
+  });
+
+  test("retries a transaction with the same modes", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    const attempts: unknown[] = [];
+
+    await pool.transaction(
+      async (transaction) => {
+        attempts.push(await getTransactionModes(transaction));
+
+        if (attempts.length < 3) {
+          await transaction.query(sql.unsafe`
+            DO $$ BEGIN RAISE EXCEPTION USING ERRCODE = 'serialization_failure'; END $$
+          `);
+        }
+      },
+      { isolationLevel: "SERIALIZABLE", readOnly: true },
+    );
+
+    t.deepEqual(
+      attempts,
+      Array.from({ length: 3 }, () => ({ isolation_level: "serializable", read_only: "on" })),
+    );
+
+    await pool.end();
+  });
+
+  test("a nested transaction uses the modes of its parent transaction", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    await pool.transaction(
+      async (transaction) => {
+        t.deepEqual(await transaction.transaction(getTransactionModes, { retryLimit: 1 }), {
+          isolation_level: "repeatable read",
+          read_only: "on",
+        });
+
+        for (const options of [{ isolationLevel: "SERIALIZABLE" }, { readOnly: false }] as const) {
+          await t.throwsAsync(
+            // @ts-expect-error - A nested transaction does not have modes of its own.
+            transaction.transaction(getTransactionModes, options),
+            {
+              instanceOf: InvalidInputError,
+              message:
+                "isolationLevel and readOnly are not supported by nested transactions. A nested transaction uses the modes of its parent transaction.",
+            },
+          );
+        }
+      },
+      { isolationLevel: "REPEATABLE READ", readOnly: true },
+    );
+
+    await pool.end();
+  });
 
   const testConcurrentTransactions = ({
     expectedResult1,
@@ -2245,7 +2375,7 @@ export const createIntegrationTests = (
   }: {
     expectedResult1: number;
     expectedResult2: number;
-    isolationLevel: IsolationLevel;
+    isolationLevel: NonNullable<TransactionOptions["isolationLevel"]>;
   }) => {
     test("handles concurrent transactions correctly (" + isolationLevel + ")", async (t) => {
       const pool = await createPool(t.context.dsn, {
@@ -2282,29 +2412,31 @@ export const createIntegrationTests = (
       // Transaction 1 has a shorter pre-UPDATE delay to ensure it acquires the
       // row lock first. Without this, lock ordering is non-deterministic when
       // the pool has multiple idle connections.
-      const transaction1 = pool.transaction(async (transaction) => {
-        await setIsolationLevel(transaction, isolationLevel);
+      const transaction1 = pool.transaction(
+        async (transaction) => {
+          await delay(25);
 
-        await delay(25);
+          await transaction.query(sql.unsafe`UPDATE counter SET value = value + 1;`);
 
-        await transaction.query(sql.unsafe`UPDATE counter SET value = value + 1;`);
+          await delay(100);
 
-        await delay(100);
+          return await transaction.oneFirst(sql.unsafe`SELECT value FROM counter;`);
+        },
+        { isolationLevel },
+      );
 
-        return await transaction.oneFirst(sql.unsafe`SELECT value FROM counter;`);
-      });
+      const transaction2 = pool.transaction(
+        async (transaction) => {
+          await delay(75);
 
-      const transaction2 = pool.transaction(async (transaction) => {
-        await setIsolationLevel(transaction, isolationLevel);
+          await transaction.query(sql.unsafe`UPDATE counter SET value = value + 10;`);
 
-        await delay(75);
+          await delay(50);
 
-        await transaction.query(sql.unsafe`UPDATE counter SET value = value + 10;`);
-
-        await delay(50);
-
-        return await transaction.oneFirst(sql.unsafe`SELECT value FROM counter;`);
-      });
+          return await transaction.oneFirst(sql.unsafe`SELECT value FROM counter;`);
+        },
+        { isolationLevel },
+      );
 
       await delay(50);
 
