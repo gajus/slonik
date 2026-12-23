@@ -102,7 +102,7 @@ class MockDriverClient extends EventEmitter implements DriverClient, DriverClien
 
   private _id: string;
 
-  private _state: DriverClientState = "IDLE";
+  protected _state: DriverClientState = "IDLE";
 
   constructor(options: { destroyDelay?: number } = {}) {
     super();
@@ -282,6 +282,24 @@ class FailingValidationMockDriver extends MockDriver {
     }
 
     const client = new FailingValidationMockDriverClient();
+    this.createdClients.push(client);
+    return client.toPlainObject();
+  }
+}
+
+// Like the driver, announces that the client is destroyed before the destruction completes.
+class EagerDestroyMockDriverClient extends MockDriverClient {
+  async destroy(): Promise<void> {
+    this._state = "PENDING_DESTROY";
+    this.emit("destroy");
+    await waitTick();
+    this._state = "DESTROYED";
+  }
+}
+
+class EagerDestroyMockDriver extends MockDriver {
+  async createClient(): Promise<DriverClient> {
+    const client = new EagerDestroyMockDriverClient();
     this.createdClients.push(client);
     return client.toPlainObject();
   }
@@ -2037,5 +2055,33 @@ test("acquire creates new connection when all idle connections are too old (batc
   t.is(driver.getCreatedClients().length, 4);
 
   await freshConnection.release();
+  await pool.end();
+});
+
+test("acquire does not exceed maximumPoolSize when old idle connections are evicted and replaced to keep minimumPoolSize", async (t) => {
+  const driver = new EagerDestroyMockDriver();
+  const pool = createTestPool(driver, {
+    idleTimeout: "DISABLE_TIMEOUT",
+    maximumConnectionAge: 50,
+    maximumPoolSize: 2,
+    minimumPoolSize: 2,
+  });
+
+  await pool.warmup();
+
+  // Both idle connections are now older than maximumConnectionAge.
+  await wait(80);
+
+  const connection = await pool.acquire();
+
+  await waitForPoolStabilization(pool);
+
+  const { acquiredConnections, idleConnections, pendingConnections } = pool.state();
+
+  t.is(acquiredConnections + idleConnections + pendingConnections, 2);
+  // 2 connections from warmup, and 2 replacements of them. None of them is created in addition to the replacements.
+  t.is(driver.getCreatedClients().length, 4);
+
+  await connection.release();
   await pool.end();
 });
