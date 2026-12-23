@@ -4,6 +4,8 @@ import {
   NotNullIntegrityConstraintViolationError,
   QueueTimeoutError,
   SlonikError,
+  StatementCancelledError,
+  StatementTimeoutError,
   UniqueIntegrityConstraintViolationError,
 } from "./errors.js";
 import test from "ava";
@@ -19,6 +21,15 @@ test("QueueTimeoutError is a ConnectionError", (t) => {
 
   t.true(error instanceof ConnectionError);
   t.true(error instanceof SlonikError);
+});
+
+test("StatementTimeoutError is a StatementCancelledError", (t) => {
+  const cause = new Error("canceling statement due to statement timeout");
+  const error = new StatementTimeoutError(cause);
+
+  t.true(error instanceof StatementCancelledError);
+  t.is(error.message, "Statement has been cancelled due to a statement_timeout.");
+  t.is(error.cause, cause);
 });
 
 test("extracts a single column from a unique violation detail", (t) => {

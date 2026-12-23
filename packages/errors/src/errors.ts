@@ -176,19 +176,17 @@ export class SchemaValidationError extends SlonikError {
 export class SocketTimeoutError extends SlonikError {}
 
 export class StatementCancelledError extends SlonikError {
-  public constructor(error: Error) {
-    super("Statement has been cancelled.", { cause: error });
+  public constructor(error: Error, message = "Statement has been cancelled.") {
+    super(message, { cause: error });
   }
 }
 
 // @todo When does restrict_violation and exclusion_violation happen?
 // @see https://www.postgresql.org/docs/9.4/static/errcodes-appendix.html
 
-export class StatementTimeoutError extends SlonikError {
+export class StatementTimeoutError extends StatementCancelledError {
   public constructor(error: Error) {
-    super("Statement has been cancelled due to a statement_timeout.", {
-      cause: error,
-    });
+    super(error, "Statement has been cancelled due to a statement_timeout.");
   }
 }
 
