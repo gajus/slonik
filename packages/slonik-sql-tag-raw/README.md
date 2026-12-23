@@ -29,7 +29,7 @@ import { raw } from "slonik-sql-tag-raw";
 Raw/ dynamic SQL can be inlined using `raw`, e.g.
 
 ```js
-sql`
+sql.unsafe`
   SELECT 1
   FROM ${raw('"bar"')}
 `;
@@ -48,7 +48,7 @@ Produces:
 The second parameter of the `raw` can be used to bind [positional parameter](https://www.postgresql.org/docs/current/sql-expressions.html#SQL-EXPRESSIONS-PARAMETERS-POSITIONAL) values, e.g.
 
 ```js
-sql`
+sql.unsafe`
   SELECT ${raw("$1", [1])}
 `;
 ```
@@ -70,7 +70,7 @@ Produces:
 `raw` supports named parameters, e.g.
 
 ```js
-sql`
+sql.unsafe`
   SELECT ${raw(":foo, :bar", { bar: "BAR", foo: "FOO" })}
 `;
 ```
@@ -88,4 +88,4 @@ Produces:
 
 ```
 
-Named parameters are matched using `/[\s,(]:([a-z_]+)/g` regex.
+Named parameters are matched using `/(?:^|[\s,(]):([a-z_]+)/g` regex.

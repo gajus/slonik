@@ -16,7 +16,7 @@ const difference = (a: string[], b: string[]) => {
 /**
  * @see https://regex101.com/r/KrEe8i/2
  */
-const namedPlaceholderRegex = /[\s(,]:([_a-z]+)/gu;
+const namedPlaceholderRegex = /(?:^|[\s(,]):([_a-z]+)/gu;
 
 /**
  * @see https://github.com/mysqljs/sqlstring/blob/f946198800a8d7f198fcf98d8bb80620595d01ec/lib/SqlString.js#L73

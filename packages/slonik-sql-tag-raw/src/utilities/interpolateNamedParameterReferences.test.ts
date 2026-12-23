@@ -31,6 +31,17 @@ test("interpolates multiple named parameter references", (t) => {
   t.deepEqual(sqlFragment.values, ["FOO", "BAR"]);
 });
 
+test("interpolates a named parameter reference at the start of the query", (t) => {
+  const sqlFragment = interpolateNamedParameterReferences(":foo, :bar", {
+    bar: "BAR",
+    foo: "FOO",
+  });
+
+  t.is(sqlFragment.sql, "$slonik_1, $slonik_2");
+
+  t.deepEqual(sqlFragment.values, ["FOO", "BAR"]);
+});
+
 test("interpolates multiple named parameter references (same name)", (t) => {
   const sqlFragment = interpolateNamedParameterReferences("SELECT :foo, :foo", {
     foo: "FOO",
