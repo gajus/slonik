@@ -1,5 +1,7 @@
 # slonik-interceptor-query-logging
 
+## 49.17.2
+
 ## 49.17.1
 
 ## 49.17.0

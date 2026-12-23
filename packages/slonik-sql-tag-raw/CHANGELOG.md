@@ -1,5 +1,14 @@
 # slonik-sql-tag-raw
 
+## 49.17.2
+
+### Patch Changes
+
+- [`ff2a6f7`](https://github.com/gajus/slonik/commit/ff2a6f7f2f1997e9e3d755ebbf0a80d1b2887504) Thanks [@gajus](https://github.com/gajus)! - fix: `raw` always throws when a value of a positional parameter is missing. The parameter positions were compared as strings, so if a query had ten or more parameters (e.g. `$1` to `$10` with nine values), then the missing value could be sent to PostgreSQL as `NULL` instead.
+
+- Updated dependencies []:
+  - @slonik/sql-tag@49.17.2
+
 ## 49.17.1
 
 ### Patch Changes
