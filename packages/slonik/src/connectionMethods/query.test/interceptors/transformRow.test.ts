@@ -2,6 +2,7 @@ import { createPoolWithMockedQuery } from "../../../helpers.test/createPoolWithM
 import { createTestRunner } from "../../../helpers.test/createTestRunner.js";
 import { createPgDriverFactory } from "@slonik/pg-driver";
 import { createSqlTag } from "@slonik/sql-tag";
+import { setTimeout as delay } from "node:timers/promises";
 
 const driverFactory = createPgDriverFactory();
 
@@ -93,4 +94,89 @@ test("overrides result row (async)", async (t) => {
     ],
     type: "QueryResult",
   });
+});
+
+test("transforms at most 10 rows at a time and keeps their order (async)", async (t) => {
+  let activeCount = 0;
+  let maximumActiveCount = 0;
+
+  const { pool, query } = await createPoolWithMockedQuery(t.context.dsn, {
+    driverFactory,
+    interceptors: [
+      {
+        name: "foo",
+        transformRowAsync: async (queryContext, actualQuery, row) => {
+          maximumActiveCount = Math.max(maximumActiveCount, ++activeCount);
+
+          // Later rows finish first.
+          await delay(10 - (Number(row.foo) % 10));
+
+          activeCount--;
+
+          return { foo: Number(row.foo) * 2 };
+        },
+      },
+    ],
+  });
+
+  const rows = Array.from({ length: 25 }, (_, index) => ({ foo: index }));
+
+  query.returns({
+    command: "SELECT",
+    fields: [],
+    rowCount: rows.length,
+    rows,
+    type: "QueryResult",
+  });
+
+  t.deepEqual(
+    await pool.any(sql.unsafe`SELECT 1`),
+    rows.map(({ foo }) => ({ foo: foo * 2 })),
+  );
+  t.is(maximumActiveCount, 10);
+});
+
+test("waits for the rows in progress and skips the remaining rows when a row fails (async)", async (t) => {
+  const startedRows: unknown[] = [];
+
+  let activeCount = 0;
+
+  const { pool, query } = await createPoolWithMockedQuery(t.context.dsn, {
+    driverFactory,
+    interceptors: [
+      {
+        name: "foo",
+        transformRowAsync: async (queryContext, actualQuery, row) => {
+          startedRows.push(row.foo);
+          activeCount++;
+
+          try {
+            if (row.foo === 3) {
+              throw new Error("Invalid row.");
+            }
+
+            await delay(10);
+
+            return row;
+          } finally {
+            activeCount--;
+          }
+        },
+      },
+    ],
+  });
+
+  const rows = Array.from({ length: 50 }, (_, index) => ({ foo: index }));
+
+  query.returns({
+    command: "SELECT",
+    fields: [],
+    rowCount: rows.length,
+    rows,
+    type: "QueryResult",
+  });
+
+  await t.throwsAsync(pool.any(sql.unsafe`SELECT 1`), { message: "Invalid row." });
+  t.is(activeCount, 0);
+  t.deepEqual(startedRows, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
 });
