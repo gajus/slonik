@@ -1656,7 +1656,7 @@ If this is your first time using Slonik, read [Dynamically generating SQL querie
 ### <code>sql.and</code>
 
 ```ts
-(members: ReadonlyArray<false | null | undefined | ValueExpression>) => BooleanExpressionSqlToken;
+(members: ReadonlyArray<boolean | null | SqlToken | undefined>) => BooleanExpressionSqlToken;
 ```
 
 Concatenates SQL expressions using `AND`. Members that are `false`, `null`, or `undefined` are silently filtered out, making it easy to build conditional WHERE clauses:
@@ -1667,8 +1667,8 @@ await connection.query(sql.unsafe`
   FROM foo
   WHERE ${sql.and([
     sql.fragment`bar = ${1}`,
-    name && sql.fragment`name = ${name}`,
-    age && sql.fragment`age > ${age}`,
+    name !== undefined && sql.fragment`name = ${name}`,
+    age !== undefined && sql.fragment`age > ${age}`,
   ])}
 `);
 ```
@@ -1682,6 +1682,9 @@ If `name` is `undefined` and `age` is `30`, this produces:
 }
 ```
 
+> [!IMPORTANT]
+> Compare the value explicitly (`age !== undefined && …`) instead of relying on its truthiness (`age && …`). If `age` is `0`, then `age && …` evaluates to `0`, and not to the condition. The same applies to empty strings. Numbers and strings are not conditions, so they are rejected by the types, and throw `InvalidInputError` at runtime.
+
 Each member is wrapped in parentheses, and so is the combined expression. This keeps conditions intact when `sql.and` and `sql.or` are nested or embedded next to other operators. `AND` binds tighter than `OR`, so without the parentheses the following would produce `status = $1 OR status = $2 AND owner_id = $3`, which PostgreSQL evaluates as `status = $1 OR (status = $2 AND owner_id = $3)`:
 
 ```ts
@@ -1692,7 +1695,7 @@ sql.fragment`WHERE ${sql.and([
 // WHERE (((status = $1) OR (status = $2)) AND (owner_id = $3))
 ```
 
-Values, identifiers, and nested `sql.and` / `sql.or` expressions are already a single operand, so they are not wrapped again.
+Booleans, identifiers, and nested `sql.and` / `sql.or` expressions are already a single operand, so they are not wrapped again.
 
 If all members are filtered out (or the array is empty), `sql.and` produces `TRUE`:
 
@@ -2153,7 +2156,7 @@ This is equivalent to `sql.join(members, sql.fragment`, `)`.
 ### <code>sql.or</code>
 
 ```ts
-(members: ReadonlyArray<false | null | undefined | ValueExpression>) => BooleanExpressionSqlToken;
+(members: ReadonlyArray<boolean | null | SqlToken | undefined>) => BooleanExpressionSqlToken;
 ```
 
 Concatenates SQL expressions using `OR`. Like [`sql.and`](#sqland), members that are `false`, `null`, or `undefined` are silently filtered out:
@@ -2162,7 +2165,10 @@ Concatenates SQL expressions using `OR`. Like [`sql.and`](#sqland), members that
 await connection.query(sql.unsafe`
   SELECT *
   FROM foo
-  WHERE ${sql.or([name && sql.fragment`name = ${name}`, email && sql.fragment`email = ${email}`])}
+  WHERE ${sql.or([
+    name !== undefined && sql.fragment`name = ${name}`,
+    email !== undefined && sql.fragment`email = ${email}`,
+  ])}
 `);
 ```
 
@@ -2496,8 +2502,8 @@ With `sql.join`, you only learn what the expression does when you reach the glue
 ```ts
 sql.and([
   sql.fragment`status = ${status}`,
-  name && sql.fragment`name = ${name}`,
-  minAge && sql.fragment`age >= ${minAge}`,
+  name !== undefined && sql.fragment`name = ${name}`,
+  minAge !== undefined && sql.fragment`age >= ${minAge}`,
 ]);
 ```
 

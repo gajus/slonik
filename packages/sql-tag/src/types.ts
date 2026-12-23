@@ -37,7 +37,7 @@ export type BinarySqlToken = {
 };
 
 export type BooleanExpressionSqlToken = {
-  readonly members: readonly ValueExpression[];
+  readonly members: ReadonlyArray<boolean | SqlToken>;
   readonly operator: "AND" | "OR";
   readonly type: typeof tokens.BooleanExpressionToken;
 };
@@ -114,7 +114,7 @@ export type SerializableValue = boolean | null | number | object | string;
 export type SqlTag<Z extends Record<string, StandardSchemaV1> = Record<string, StandardSchemaV1>> =
   {
     and: (
-      members: ReadonlyArray<false | null | undefined | ValueExpression>,
+      members: ReadonlyArray<boolean | null | SqlToken | undefined>,
     ) => BooleanExpressionSqlToken;
     array: <T extends TypeNameIdentifier>(
       values: readonly PrimitiveValueExpression[],
@@ -131,7 +131,7 @@ export type SqlTag<Z extends Record<string, StandardSchemaV1> = Record<string, S
     list: (members: readonly ValueExpression[]) => ListSqlToken;
     literalValue: (value: string) => FragmentSqlToken;
     or: (
-      members: ReadonlyArray<false | null | undefined | ValueExpression>,
+      members: ReadonlyArray<boolean | null | SqlToken | undefined>,
     ) => BooleanExpressionSqlToken;
     /**
      * Creates a named prepared statement. The statement name is used by PostgreSQL
@@ -221,7 +221,7 @@ export type UuidSqlToken = {
 };
 
 /**
- * A value that can be interpolated in a query, or used as a member of `sql.join`, `sql.list`,
- * `sql.and` and `sql.or`. Arrays and buffers must be bound using `sql.array` and `sql.binary`.
+ * A value that can be interpolated in a query, or used as a member of `sql.join` and `sql.list`.
+ * Arrays and buffers must be bound using `sql.array` and `sql.binary`.
  */
 export type ValueExpression = bigint | boolean | null | number | SqlToken | string;

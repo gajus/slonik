@@ -27,13 +27,13 @@ test("works with a single member", (t) => {
   });
 });
 
-test("supports primitive values", (t) => {
-  const query = sql.fragment`SELECT ${sql.or([1, 2])}`;
+test("supports booleans", (t) => {
+  const query = sql.fragment`SELECT * FROM foo WHERE ${sql.or([true, sql.fragment`bar = ${1}`])}`;
 
   t.deepEqual(query, {
-    sql: "SELECT ($slonik_1 OR $slonik_2)",
+    sql: "SELECT * FROM foo WHERE ($slonik_1 OR (bar = $slonik_2))",
     type: FragmentToken,
-    values: [1, 2],
+    values: [true, 1],
   });
 });
 
@@ -96,4 +96,17 @@ test("returns FALSE for empty array", (t) => {
     type: FragmentToken,
     values: [],
   });
+});
+
+test("throws if a condition evaluates to a number", (t) => {
+  const age = 0 as number | undefined;
+
+  const error = t.throws(() => {
+    sql.fragment`SELECT * FROM foo WHERE ${sql.or([
+      // @ts-expect-error - intentional: `age && …` is not a condition when age is 0 (use `age !== undefined && …`)
+      age && sql.fragment`age > ${age}`,
+    ])}`;
+  });
+
+  t.regex(error?.message ?? "", /^Invalid boolean expression member type \(number\)\./u);
 });

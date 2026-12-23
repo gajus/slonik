@@ -21,6 +21,7 @@ import type {
   FragmentSqlToken,
   PrimitiveValueExpression,
   SqlTag,
+  SqlToken,
   TypeNameIdentifier,
   ValueExpression,
 } from "../types.js";
@@ -108,8 +109,8 @@ const createFragment = (parts: TemplateStringsArray, values: readonly ValueExpre
 };
 
 const isPresentMember = (
-  member: false | null | undefined | ValueExpression,
-): member is ValueExpression => member !== false && member !== null && member !== undefined;
+  member: boolean | null | SqlToken | undefined,
+): member is SqlToken | true => member !== false && member !== null && member !== undefined;
 
 export const createSqlTag = <
   K extends PropertyKey,

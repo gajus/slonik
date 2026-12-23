@@ -19,7 +19,6 @@ import type {
   PrimitiveValueExpression,
 } from "../types.js";
 import { formatSlonikPlaceholder } from "../utilities/formatSlonikPlaceholder.js";
-import { isPrimitiveValueExpression } from "../utilities/isPrimitiveValueExpression.js";
 import { isSqlToken } from "../utilities/isSqlToken.js";
 import { InvalidInputError } from "@slonik/errors";
 
@@ -71,13 +70,16 @@ export const createBooleanExpressionSqlFragment = (
       );
       placeholderIndex += sqlFragment.values.length;
       values.push(...sqlFragment.values);
-    } else if (isPrimitiveValueExpression(member)) {
+    } else if (typeof member === "boolean") {
       operands.push(formatSlonikPlaceholder(++placeholderIndex));
 
       values.push(member);
     } else {
+      // Numbers and strings usually come from e.g. `age && …`, which evaluates to `0` when `age` is 0. They are not
+      // conditions: binding `0` would produce `WHERE $1`, which silently matches no rows.
       throw new InvalidInputError(
-        "Invalid boolean expression member type. Must be a SQL token or a primitive value expression.",
+        `Invalid boolean expression member type (${typeof member}). Must be a SQL token, a boolean, null, or undefined. ` +
+          "If the member is conditional, check the value explicitly (e.g. `age !== undefined && ...`), because `age && ...` evaluates to `age` when it is 0 or an empty string.",
       );
     }
   }

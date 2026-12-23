@@ -27,13 +27,13 @@ test("works with a single member", (t) => {
   });
 });
 
-test("supports primitive values", (t) => {
-  const query = sql.fragment`SELECT ${sql.and([1, 2])}`;
+test("supports booleans", (t) => {
+  const query = sql.fragment`SELECT * FROM foo WHERE ${sql.and([true, sql.fragment`bar = ${1}`])}`;
 
   t.deepEqual(query, {
-    sql: "SELECT ($slonik_1 AND $slonik_2)",
+    sql: "SELECT * FROM foo WHERE ($slonik_1 AND (bar = $slonik_2))",
     type: FragmentToken,
-    values: [1, 2],
+    values: [true, 1],
   });
 });
 
@@ -176,8 +176,47 @@ test("throws if a member is an array", (t) => {
     ])}`;
   });
 
+  t.regex(error?.message ?? "", /^Invalid boolean expression member type \(object\)\./u);
+});
+
+test("throws if a condition evaluates to a number", (t) => {
+  const age = 0 as number | undefined;
+
+  const error = t.throws(() => {
+    sql.fragment`SELECT * FROM foo WHERE ${sql.and([
+      // @ts-expect-error - intentional: `age && …` is not a condition when age is 0 (use `age !== undefined && …`)
+      age && sql.fragment`age > ${age}`,
+    ])}`;
+  });
+
   t.is(
     error?.message,
-    "Invalid boolean expression member type. Must be a SQL token or a primitive value expression.",
+    "Invalid boolean expression member type (number). Must be a SQL token, a boolean, null, or undefined. If the member is conditional, check the value explicitly (e.g. `age !== undefined && ...`), because `age && ...` evaluates to `age` when it is 0 or an empty string.",
   );
+});
+
+test("throws if a condition evaluates to a bigint", (t) => {
+  const id = 0n as bigint | undefined;
+
+  const error = t.throws(() => {
+    sql.fragment`SELECT * FROM foo WHERE ${sql.and([
+      // @ts-expect-error - intentional: `id && …` is not a condition when id is 0 (use `id !== undefined && …`)
+      id && sql.fragment`id > ${id}`,
+    ])}`;
+  });
+
+  t.regex(error?.message ?? "", /^Invalid boolean expression member type \(bigint\)\./u);
+});
+
+test("throws if a condition evaluates to a string", (t) => {
+  const name = "" as string | undefined;
+
+  const error = t.throws(() => {
+    sql.fragment`SELECT * FROM foo WHERE ${sql.and([
+      // @ts-expect-error - intentional: `name && …` is not a condition when name is empty (use `name !== undefined && …`)
+      name && sql.fragment`name = ${name}`,
+    ])}`;
+  });
+
+  t.regex(error?.message ?? "", /^Invalid boolean expression member type \(string\)\./u);
 });
