@@ -1,5 +1,18 @@
 # @slonik/errors
 
+## 49.17.0
+
+### Minor Changes
+
+- [#838](https://github.com/gajus/slonik/pull/838) [`77ea114`](https://github.com/gajus/slonik/commit/77ea114b7b8c08f62cc9b88371c152632bd2b374) Thanks [@gajus](https://github.com/gajus)! - fix: errors identify the query that failed and the code that ran it. Every `SlonikError` now has the `name` of its class, the `sql` of the query (without the bound values) and the PostgreSQL error `code`, and its `stack` includes the code that ran the query, which Slonik's own functions used to push out of the stack trace. The same applies to the stack traces captured by `captureStackTrace`. PostgreSQL errors that do not have a dedicated class (e.g. a column that does not exist, or `RAISE EXCEPTION`) are now thrown as `DatabaseError` instead of the error of `pg`, i.e. they are also emitted by the `error` event of the pool; properties that are specific to `pg` are available under `cause`. A query that is in progress when the connection is reset now always fails with `BackendTerminatedUnexpectedlyError`; queries without values used to fail with `read ECONNRESET`. Transactions that fail with `TupleMovedToAnotherPartitionError` are now retried, as documented.
+
+- [#838](https://github.com/gajus/slonik/pull/838) [`5904c7a`](https://github.com/gajus/slonik/commit/5904c7a9a2cd26ed53675d63c0e04dc51c4b7442) Thanks [@gajus](https://github.com/gajus)! - add `signal` and `statementTimeout` options to every query method, e.g. `pool.any(query, { signal: request.signal, statementTimeout: 600_000 })`. `statementTimeout` overrides the timeout of the pool for that query, and `socketTimeout` allows for it. `signal` cancels the query when it is aborted: a query that waits for a connection is not sent to the database, and the server is asked to cancel a query that is running. The query fails with `StatementCancelledError`, whose `code` is now `57014` even if it was not raised by the database, and its connection remains usable.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @slonik/types@49.17.0
+
 ## 49.16.1
 
 ### Patch Changes

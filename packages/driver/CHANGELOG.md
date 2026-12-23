@@ -1,5 +1,19 @@
 # @slonik/driver
 
+## 49.17.0
+
+### Minor Changes
+
+- [#838](https://github.com/gajus/slonik/pull/838) [`5904c7a`](https://github.com/gajus/slonik/commit/5904c7a9a2cd26ed53675d63c0e04dc51c4b7442) Thanks [@gajus](https://github.com/gajus)! - add `signal` and `statementTimeout` options to every query method, e.g. `pool.any(query, { signal: request.signal, statementTimeout: 600_000 })`. `statementTimeout` overrides the timeout of the pool for that query, and `socketTimeout` allows for it. `signal` cancels the query when it is aborted: a query that waits for a connection is not sent to the database, and the server is asked to cancel a query that is running. The query fails with `StatementCancelledError`, whose `code` is now `57014` even if it was not raised by the database, and its connection remains usable.
+
+### Patch Changes
+
+- [#838](https://github.com/gajus/slonik/pull/838) [`c2ce4c8`](https://github.com/gajus/slonik/commit/c2ce4c8a175d41ec6ca0a5e010aba13e0ccaf1c8) Thanks [@gajus](https://github.com/gajus)! - fix: a query that uses the connection of a transaction either runs inside of the transaction or does not run at all. Queries of a connection wait for each other, but the statements that start and end a transaction did not wait for them, e.g. if one of the queries in `Promise.all` failed, then the queries that followed it could run after `ROLLBACK`, i.e. they were saved even though the transaction was rolled back. The same applied to nested transactions and to transactions that are retried. The queries that have not started when a transaction ends are now rejected with `UnexpectedStateError`. If the handler of a transaction returns before its queries end (e.g. because of a missing `await`), then the transaction now waits for them, and it is rolled back if any of them fails; it used to fail with "Expected `activeQueryPromise` to be set.", or to save only some of the queries.
+
+- Updated dependencies []:
+  - @slonik/types@49.17.0
+  - @slonik/utilities@49.17.0
+
 ## 49.16.1
 
 ### Patch Changes
