@@ -61,6 +61,7 @@ export {
   CheckExclusionConstraintViolationError,
   CheckIntegrityConstraintViolationError,
   ConnectionError,
+  DatabaseError,
   DataIntegrityError,
   ForeignKeyIntegrityConstraintViolationError,
   IdleTransactionTimeoutError,

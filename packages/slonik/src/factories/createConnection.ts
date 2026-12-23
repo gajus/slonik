@@ -1,5 +1,6 @@
 import { bindPoolConnection } from "../binders/bindPoolConnection.js";
 import { establishConnection } from "../routines/establishConnection.js";
+import { identifyFailedQuery } from "../routines/identifyFailedQuery.js";
 import { getPoolClientState } from "../state.js";
 import type {
   ClientConfiguration,
@@ -91,14 +92,14 @@ const raceError = async <T>(
   }
 };
 
-export const createConnection = async (
+const createConnectionInternal = async (
   parentLog: Logger,
   pool: ConnectionPool,
   clientConfiguration: ClientConfiguration,
   connectionType: Connection,
   connectionHandler: ConnectionHandlerType,
   poolHandler: PoolHandlerType,
-  query: null | QuerySqlToken = null,
+  query: null | QuerySqlToken,
 ) => {
   const { state } = pool.state();
 
@@ -249,4 +250,31 @@ export const createConnection = async (
 
     return result;
   });
+};
+
+export const createConnection = async (
+  parentLog: Logger,
+  pool: ConnectionPool,
+  clientConfiguration: ClientConfiguration,
+  connectionType: Connection,
+  connectionHandler: ConnectionHandlerType,
+  poolHandler: PoolHandlerType,
+  query: null | QuerySqlToken = null,
+) => {
+  try {
+    return await createConnectionInternal(
+      parentLog,
+      pool,
+      clientConfiguration,
+      connectionType,
+      connectionHandler,
+      poolHandler,
+      query,
+    );
+  } catch (error) {
+    // Errors that prevented the query from running, e.g. a failure to connect to the database.
+    identifyFailedQuery(error, query?.sql);
+
+    throw error;
+  }
 };

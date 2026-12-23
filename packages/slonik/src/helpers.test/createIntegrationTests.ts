@@ -8,10 +8,12 @@ import {
   createNumericTypeParser,
   createPool,
   createSqlTag,
+  DatabaseError,
   ForeignKeyIntegrityConstraintViolationError,
   IdleTransactionTimeoutError,
   InputSyntaxError,
   InvalidInputError,
+  NotFoundError,
   NotNullIntegrityConstraintViolationError,
   runOutsideTransaction,
   SchemaValidationError,
@@ -24,10 +26,12 @@ import {
   UniqueIntegrityConstraintViolationError,
 } from "../index.js";
 import type {
+  DatabasePool,
   DatabaseTransactionConnection,
   DriverTypeParser,
   Interceptor,
   Query,
+  QueryContext,
   QueryResultRow,
 } from "../index.js";
 import { createErrorWithCode } from "./createErrorWithCode.js";
@@ -458,6 +462,277 @@ export const createIntegrationTests = (
 
     t.is(onError.callCount, 1);
     t.true(onError.firstCall.args[0] instanceof InputSyntaxError);
+  });
+
+  const missingColumnQuery = sql.unsafe`SELECT missing_column FROM person WHERE id = ${1}`;
+
+  const missingColumnRoutines: Record<string, (pool: DatabasePool) => Promise<unknown>> = {
+    connection: async (pool) => {
+      return await pool.connect(async (connection) => {
+        return await connection.one(missingColumnQuery);
+      });
+    },
+    "nested transaction": async (pool) => {
+      return await pool.transaction(async (transaction) => {
+        return await transaction.transaction(async (nestedTransaction) => {
+          return await nestedTransaction.one(missingColumnQuery);
+        });
+      });
+    },
+    pool: async (pool) => {
+      return await pool.one(missingColumnQuery);
+    },
+    stream: async (pool) => {
+      return await pool.stream(missingColumnQuery, (stream) => {
+        stream.resume();
+      });
+    },
+    transaction: async (pool) => {
+      return await pool.transaction(async (transaction) => {
+        return await transaction.one(missingColumnQuery);
+      });
+    },
+  };
+
+  for (const [description, routine] of Object.entries(missingColumnRoutines)) {
+    for (const tracing of [false, true]) {
+      test(`errors identify the query and the code that ran it (${description}, tracing: ${tracing})`, async (t) => {
+        const pool = await createPool(t.context.dsn, {
+          driverFactory,
+          tracing,
+        });
+
+        const findPerson = async () => {
+          return await routine(pool);
+        };
+
+        const error = await t.throwsAsync<DatabaseError>(findPerson(), {
+          code: "42703",
+          instanceOf: DatabaseError,
+          message: 'column "missing_column" does not exist',
+          name: "DatabaseError",
+        });
+
+        t.is(error?.sql, "SELECT missing_column FROM person WHERE id = $1");
+        t.regex(error?.stack ?? "", /^DatabaseError: column "missing_column" does not exist\n/u);
+        t.regex(error?.stack ?? "", /at async findPerson /u);
+
+        await pool.end();
+      });
+    }
+  }
+
+  test("errors that describe the result of a query identify the code that ran it", async (t) => {
+    const interceptor: Interceptor = {
+      name: "test",
+      transformRowAsync: async (queryContext, query, row) => {
+        // The rows are transformed by a queue, i.e. not by the code that ran the query.
+        await delay(1);
+
+        throw new SchemaValidationError(query, row, []);
+      },
+    };
+
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+      interceptors: [interceptor],
+      tracing: true,
+    });
+
+    const findPerson = async (personId: number) => {
+      return await pool.one(sql.unsafe`SELECT 1 AS id WHERE 1 = ${personId}`);
+    };
+
+    const notFoundError = await t.throwsAsync(findPerson(2), { instanceOf: NotFoundError });
+
+    t.regex(notFoundError?.stack ?? "", /^NotFoundError: Query returned no rows\.\n/u);
+    t.regex(notFoundError?.stack ?? "", /at async findPerson /u);
+
+    const validationError = await t.throwsAsync(findPerson(1), {
+      instanceOf: SchemaValidationError,
+    });
+
+    // The code that created the error remains in the stack trace.
+    t.regex(validationError?.stack ?? "", /at transformRowAsync .*at async findPerson /su);
+
+    await pool.end();
+  });
+
+  test("the error of a failed commit identifies the statement and the code that ran the transaction", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    await pool.query(sql.unsafe`
+      CREATE TABLE pet (
+        owner_id integer REFERENCES person (id) DEFERRABLE INITIALLY DEFERRED
+      )
+    `);
+
+    const adoptPet = async () => {
+      await pool.transaction(async (transaction) => {
+        await transaction.query(sql.unsafe`INSERT INTO pet (owner_id) VALUES (1)`);
+      });
+    };
+
+    const error = await t.throwsAsync<ForeignKeyIntegrityConstraintViolationError>(adoptPet(), {
+      code: "23503",
+      instanceOf: ForeignKeyIntegrityConstraintViolationError,
+    });
+
+    t.is(error?.sql, "COMMIT");
+    t.regex(error?.stack ?? "", /at async adoptPet /u);
+
+    await pool.end();
+  });
+
+  test("the error of a query that is not allowed to run identifies the query and the code that ran it", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    const findPerson = async () => {
+      return await pool.one(sql.unsafe`SELECT ${1}::int4 AS id`);
+    };
+
+    const error = await t.throwsAsync(pool.transaction(findPerson), {
+      instanceOf: UnexpectedForeignConnectionError,
+    });
+
+    t.is(error?.sql, "SELECT $1::int4 AS id");
+    t.regex(error?.stack ?? "", /at async findPerson /u);
+
+    await pool.end();
+  });
+
+  test("the error of a terminated connection identifies the query that was in progress", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    const terminatePersonQuery = async () => {
+      return await pool.transaction(async (transaction) => {
+        return await transaction.query(
+          sql.unsafe`SELECT pg_terminate_backend(pg_backend_pid()), ${1}::int4`,
+        );
+      });
+    };
+
+    const error = await t.throwsAsync(terminatePersonQuery(), {
+      instanceOf: BackendTerminatedError,
+    });
+
+    t.is(error?.sql, "SELECT pg_terminate_backend(pg_backend_pid()), $1::int4");
+    t.regex(error?.stack ?? "", /at async terminatePersonQuery /u);
+
+    await pool.end();
+  });
+
+  test("interceptors and event listeners receive errors that identify the query", async (t) => {
+    const queryExecutionError = sinon.stub().returns(null);
+
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+      interceptors: [
+        {
+          name: "test",
+          queryExecutionError,
+          transformQuery: (queryContext: QueryContext, query: Query): Query => {
+            return {
+              ...query,
+              sql: `${query.sql} /* transformed */`,
+            };
+          },
+        },
+      ],
+    });
+
+    const onError = sinon.spy();
+
+    pool.on("error", onError);
+
+    const findPerson = async () => {
+      return await pool.one(missingColumnQuery);
+    };
+
+    const error = await t.throwsAsync(findPerson(), { instanceOf: DatabaseError });
+
+    // This is the query that the database received.
+    t.is(error?.sql, "SELECT missing_column FROM person WHERE id = $1 /* transformed */");
+
+    t.is(queryExecutionError.firstCall.args[2], error);
+    t.true(onError.calledOnceWithExactly(error));
+
+    await pool.end();
+  });
+
+  test("does not modify errors that are not thrown by Slonik", async (t) => {
+    const parserError = new TypeError("Unexpected value.");
+    const handlerError = new TypeError("Unexpected row.");
+
+    const parserErrorStack = parserError.stack;
+    const handlerErrorStack = handlerError.stack;
+
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+      typeParsers: [
+        {
+          name: "int4",
+          parse: () => {
+            throw parserError;
+          },
+        },
+      ],
+    });
+
+    t.is(await t.throwsAsync(pool.any(sql.unsafe`SELECT 1::int4`)), parserError);
+    t.false("sql" in parserError);
+
+    t.is(
+      await t.throwsAsync(
+        pool.stream(sql.unsafe`SELECT 'foo'`, async () => {
+          throw handlerError;
+        }),
+      ),
+      handlerError,
+    );
+    t.false("sql" in handlerError);
+    t.is(handlerError.stack, handlerErrorStack);
+
+    // `pg` replaces the stack trace of the errors that it rejects a query with.
+    t.not(parserErrorStack, undefined);
+
+    await pool.end();
+  });
+
+  test("captureStackTrace includes the code that ran the query", async (t) => {
+    const stackTraces: Array<QueryContext["stackTrace"]> = [];
+
+    const pool = await createPool(t.context.dsn, {
+      captureStackTrace: true,
+      driverFactory,
+      interceptors: [
+        {
+          beforeQueryExecution: (queryContext) => {
+            stackTraces.push(queryContext.stackTrace);
+
+            return null;
+          },
+          name: "test",
+        },
+      ],
+    });
+
+    const findPerson = async () => {
+      return await pool.maybeOne(sql.unsafe`SELECT id FROM person`);
+    };
+
+    await findPerson();
+
+    t.is(stackTraces.length, 1);
+    t.true(stackTraces[0]?.some(({ functionName }) => functionName === "findPerson"));
+
+    await pool.end();
   });
 
   test("retrieves correct infinity values (with timezone)", async (t) => {
@@ -1522,8 +1797,8 @@ export const createIntegrationTests = (
 
     const error = await t.throwsAsync(pool.query(sql.unsafe`SELECT * FROM error_notice(${10});`));
 
-    // TODO why are we adding notices to a foreign error?
-    // @ts-expect-error - this error originates from the driver
+    t.true(error instanceof DatabaseError);
+    // @ts-expect-error - the type of the error does not include notices
     t.is(error.notices.length, 5);
 
     await pool.end();
@@ -1557,6 +1832,49 @@ export const createIntegrationTests = (
         await connection2.query(sql.unsafe`COMMIT`);
       });
     });
+
+    await pool.end();
+  });
+
+  test("retries a transaction that affected a tuple that was moved to another partition", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    await pool.query(sql.unsafe`CREATE TABLE foo (a int, b text) PARTITION BY LIST (a)`);
+    await pool.query(sql.unsafe`CREATE TABLE foo1 PARTITION OF foo FOR VALUES IN (1)`);
+    await pool.query(sql.unsafe`CREATE TABLE foo2 PARTITION OF foo FOR VALUES IN (2)`);
+    await pool.query(sql.unsafe`INSERT INTO foo VALUES (1, 'ABC')`);
+
+    const rowMoved = Promise.withResolvers<void>();
+
+    const movingTransaction = pool.transaction(async (transaction) => {
+      await transaction.query(sql.unsafe`UPDATE foo SET a = 2 WHERE a = 1`);
+
+      rowMoved.resolve();
+
+      // Leaves the other transaction the time to wait for the row.
+      await delay(500);
+    });
+
+    await rowMoved.promise;
+
+    const rollbackErrors: Error[] = [];
+
+    await pool.transaction(async (transaction) => {
+      transaction.once("rollback", ({ error }) => {
+        rollbackErrors.push(error);
+      });
+
+      await transaction.query(sql.unsafe`UPDATE foo SET b = 'XYZ'`);
+    });
+
+    await movingTransaction;
+
+    t.is(rollbackErrors.length, 1);
+    t.true(rollbackErrors[0] instanceof TupleMovedToAnotherPartitionError);
+    t.is((rollbackErrors[0] as TupleMovedToAnotherPartitionError).code, "40001");
+    t.deepEqual(await pool.one(sql.unsafe`SELECT a, b FROM foo`), { a: 2, b: "XYZ" });
 
     await pool.end();
   });

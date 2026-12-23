@@ -1,3 +1,5 @@
+import { extendStackTraceLimit } from "./extendStackTraceLimit.js";
+
 type StackFrame = {
   columnNumber: null | number;
   fileName: null | string;
@@ -14,14 +16,18 @@ export const getStackTrace = (): StackFrame[] => {
     Error.prepareStackTrace = returnCallSites;
 
     const error = {} as { stack: NodeJS.CallSite[] };
-    Error.captureStackTrace(error);
+
+    extendStackTraceLimit(() => {
+      Error.captureStackTrace(error, getStackTrace);
+    });
+
     const callSites = error.stack;
 
-    const count = callSites.length - 1;
+    const count = callSites.length;
     const frames = Array.from<StackFrame>({ length: count });
 
     for (let i = 0; i < count; i++) {
-      const site = callSites[i + 1];
+      const site = callSites[i];
 
       frames[i] = {
         columnNumber: site.getColumnNumber(),

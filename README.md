@@ -128,10 +128,12 @@ Read: [Stop using Knex.js](https://medium.com/@gajus/bf410349856c)
     - [`parseDsn`](#parsedsn)
     - [`stringifyDsn`](#stringifydsn)
   - [Error handling](#error-handling)
+    - [Identifying the query that failed](#identifying-the-query-that-failed)
     - [Original `node-postgres` error](#original-node-postgres-error)
     - [Handling `BackendTerminatedError`](#handling-backendterminatederror)
     - [Handling `CheckIntegrityConstraintViolationError`](#handling-checkintegrityconstraintviolationerror)
     - [Handling `ConnectionError`](#handling-connectionerror)
+    - [Handling `DatabaseError`](#handling-databaseerror)
     - [Handling `DataIntegrityError`](#handling-dataintegrityerror)
     - [Handling `ForeignKeyIntegrityConstraintViolationError`](#handling-foreignkeyintegrityconstraintviolationerror)
     - [Handling `IntegrityConstraintViolationError`](#handling-integrityconstraintviolationerror)
@@ -835,7 +837,7 @@ Read: [Protecting against unsafe connection handling](#protecting-against-unsafe
 
 The `DatabasePool` extends `DatabasePoolEventEmitter` and exposes the following events:
 
-- `error`: `(error: SlonikError) => void` – emitted when a query (including `stream`) fails with a `SlonikError`. Database errors that Slonik does not map to its own [error classes](#error-handling) are not emitted.
+- `error`: `(error: SlonikError) => void` – emitted when a query (including `stream`) fails with a [`SlonikError`](#error-handling). Errors thrown by your own code (e.g. a type parser, an interceptor or a stream handler) are not emitted.
 
 ```ts
 import { createPool, type DatabasePoolEventEmitter } from "slonik";
@@ -3085,6 +3087,17 @@ try {
 }
 ```
 
+### Identifying the query that failed
+
+In addition to `message`, Slonik errors have the following properties:
+
+- `name: string` – the name of the error class, e.g. `UniqueIntegrityConstraintViolationError`.
+- `code?: string` – the [PostgreSQL error code](https://www.postgresql.org/docs/current/errcodes-appendix.html), e.g. `23505`. If the connection failed, it is the code of the system error, e.g. `ECONNREFUSED`.
+- `sql?: string` – the SQL of the query that failed. It does not include the values that are bound to the query, so it is safe to log. If a transaction fails to start or commit, it is the statement that failed, e.g. `COMMIT`.
+- `stack: string` – the stack trace, which includes the code that ran the query.
+
+`code` and `sql` are present only if they apply, e.g. `NotFoundError` does not have `code`, because PostgreSQL did not report an error.
+
 ### Original <code>node-postgres</code> error
 
 When error originates from `node-postgres`, the original error is available under [`cause` property](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause).
@@ -3136,6 +3149,27 @@ It inherits the `columns`, `constraint`, `table` and `detail` properties describ
 ### Handling <code>ConnectionError</code>
 
 `ConnectionError` is thrown when connection cannot be established to the PostgreSQL server. [`QueueTimeoutError`](#handling-queuetimeouterror), which is thrown when the pool is full and no connection becomes available within `queueTimeout`, extends `ConnectionError`.
+
+### Handling <code>DatabaseError</code>
+
+`DatabaseError` is thrown when PostgreSQL responds with an error that does not have a dedicated class, e.g. because the query references a column that does not exist, or because a PL/pgSQL function raised an exception. Use `code` to tell these errors apart.
+
+`message` is the message reported by PostgreSQL. The `detail: null | string` and `hint: null | string` properties contain what PostgreSQL reports in addition to it.
+
+```ts
+import { DatabaseError } from "slonik";
+
+try {
+  await pool.query(sql.typeAlias("void")`SELECT withdraw(${accountId}, ${amount})`);
+} catch (error) {
+  // The code of errors that are raised using `RAISE EXCEPTION`, unless the function specifies another code.
+  if (error instanceof DatabaseError && error.code === "P0001") {
+    console.error(error.message, error.detail);
+  } else {
+    throw error;
+  }
+}
+```
 
 ### Handling <code>DataIntegrityError</code>
 

@@ -16,6 +16,7 @@ import type {
   StreamResult,
 } from "../types.js";
 import { getStackTrace } from "./getStackTrace.js";
+import { identifyFailedQuery } from "./identifyFailedQuery.js";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
 import type { DriverNotice, DriverTypeParser } from "@slonik/driver";
 import {
@@ -414,6 +415,8 @@ const executeQueryInternal = async (
       activeQuery.resolve(null);
     }
   } catch (error) {
+    identifyFailedQuery(error, actualQuery.sql);
+
     log.error(
       {
         error: serializeError(error),
@@ -546,6 +549,8 @@ const executeQueryInternal = async (
       }
     }
   } catch (error) {
+    identifyFailedQuery(error, actualQuery.sql);
+
     for (const interceptor of clientConfiguration.interceptors) {
       if (interceptor.dataIntegrityError) {
         await interceptor.dataIntegrityError(executionContext, actualQuery, error, result);
@@ -776,16 +781,22 @@ export const executeQuery = async (
   integrityValidation?: IntegrityValidation,
 ): Promise<QueryResult<Record<string, PrimitiveValueExpression>> | StreamResult> => {
   if (!clientConfiguration.tracing) {
-    return await executeQueryInternal(
-      connectionLogger,
-      connection,
-      clientConfiguration,
-      query,
-      inheritedQueryId,
-      executionRoutine,
-      integrityValidation,
-      stream,
-    );
+    try {
+      return await executeQueryInternal(
+        connectionLogger,
+        connection,
+        clientConfiguration,
+        query,
+        inheritedQueryId,
+        executionRoutine,
+        integrityValidation,
+        stream,
+      );
+    } catch (error) {
+      identifyFailedQuery(error, query.sql);
+
+      throw error;
+    }
   }
 
   return await tracer.startActiveSpan(
@@ -808,6 +819,8 @@ export const executeQuery = async (
           stream,
         );
       } catch (error) {
+        identifyFailedQuery(error, query.sql);
+
         span.recordException(error);
         span.setStatus({
           code: SpanStatusCode.ERROR,

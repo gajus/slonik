@@ -8,26 +8,56 @@ type IntegrityConstraintViolationErrorCause = Error & {
   table?: string;
 };
 
+type DatabaseErrorCause = Error & {
+  detail?: string;
+  hint?: string;
+};
+
 export class SlonikError extends Error {
   public override readonly cause?: Error;
 
+  /**
+   * The code of the error that caused this error: the PostgreSQL error code (e.g. "42703"), or the code of the
+   * system error (e.g. "ECONNREFUSED") if the connection failed.
+   * @see https://www.postgresql.org/docs/current/errcodes-appendix.html
+   */
+  declare public readonly code?: string;
+
   public readonly message: string;
+
+  // Named explicitly, because the name of the class changes when the code is minified.
+  public override name = "SlonikError";
+
+  /**
+   * The SQL of the query that failed. It does not include the values that are bound to the query.
+   */
+  declare public sql?: string;
 
   public constructor(message: string, options?: { cause?: Error }) {
     super(message);
 
     this.message = message || this.constructor.name;
     this.cause = options?.cause;
+
+    const code = (this.cause as undefined | { code?: unknown })?.code;
+
+    if (typeof code === "string") {
+      this.code = code;
+    }
   }
 }
 
 export class BackendTerminatedError extends SlonikError {
+  public override name = "BackendTerminatedError";
+
   public constructor(error: Error) {
     super("Backend has been terminated.", { cause: error });
   }
 }
 
 export class BackendTerminatedUnexpectedlyError extends SlonikError {
+  public override name = "BackendTerminatedUnexpectedlyError";
+
   public constructor(error: Error) {
     super("Backend has been terminated unexpectedly.", { cause: error });
   }
@@ -70,6 +100,8 @@ export class IntegrityConstraintViolationError extends SlonikError {
 
   public detail: null | string;
 
+  public override name = "IntegrityConstraintViolationError";
+
   public table: null | string;
 
   public constructor(message: string, error: IntegrityConstraintViolationErrorCause) {
@@ -88,20 +120,48 @@ export class IntegrityConstraintViolationError extends SlonikError {
 }
 
 export class CheckExclusionConstraintViolationError extends IntegrityConstraintViolationError {
+  public override name = "CheckExclusionConstraintViolationError";
+
   public constructor(error: IntegrityConstraintViolationErrorCause) {
     super("Query violates a check exclusion constraint.", error);
   }
 }
 
 export class CheckIntegrityConstraintViolationError extends IntegrityConstraintViolationError {
+  public override name = "CheckIntegrityConstraintViolationError";
+
   public constructor(error: IntegrityConstraintViolationErrorCause) {
     super("Query violates a check integrity constraint.", error);
   }
 }
 
-export class ConnectionError extends SlonikError {}
+export class ConnectionError extends SlonikError {
+  public override name = "ConnectionError";
+}
+
+/**
+ * An error reported by PostgreSQL that does not have a dedicated class, e.g. a reference to a column that does not
+ * exist, or an exception raised by a PL/pgSQL function. Use `code` to tell these errors apart.
+ */
+export class DatabaseError extends SlonikError {
+  public detail: null | string;
+
+  public hint: null | string;
+
+  public override name = "DatabaseError";
+
+  public constructor(error: DatabaseErrorCause) {
+    super(error.message, { cause: error });
+
+    this.detail = error.detail ?? null;
+
+    this.hint = error.hint ?? null;
+  }
+}
 
 export class DataIntegrityError extends SlonikError {
+  public override name = "DataIntegrityError";
+
   public sql: string;
 
   public values: readonly PrimitiveValueExpression[];
@@ -115,12 +175,16 @@ export class DataIntegrityError extends SlonikError {
 }
 
 export class ForeignKeyIntegrityConstraintViolationError extends IntegrityConstraintViolationError {
+  public override name = "ForeignKeyIntegrityConstraintViolationError";
+
   public constructor(error: IntegrityConstraintViolationErrorCause) {
     super("Query violates a foreign key integrity constraint.", error);
   }
 }
 
 export class IdleTransactionTimeoutError extends SlonikError {
+  public override name = "IdleTransactionTimeoutError";
+
   public constructor(error: Error) {
     super("Connection terminated due to idle-in-transaction timeout.", {
       cause: error,
@@ -129,6 +193,8 @@ export class IdleTransactionTimeoutError extends SlonikError {
 }
 
 export class InputSyntaxError extends SlonikError {
+  public override name = "InputSyntaxError";
+
   public sql: string;
 
   public constructor(error: Error, query: Query) {
@@ -140,22 +206,34 @@ export class InputSyntaxError extends SlonikError {
   }
 }
 
-export class InvalidConfigurationError extends SlonikError {}
+export class InvalidConfigurationError extends SlonikError {
+  public override name = "InvalidConfigurationError";
+}
 
-export class InvalidInputError extends SlonikError {}
+export class InvalidInputError extends SlonikError {
+  public override name = "InvalidInputError";
+}
 
-export class NotFoundError extends DataIntegrityError {}
+export class NotFoundError extends DataIntegrityError {
+  public override name = "NotFoundError";
+}
 
 export class NotNullIntegrityConstraintViolationError extends IntegrityConstraintViolationError {
+  public override name = "NotNullIntegrityConstraintViolationError";
+
   public constructor(error: IntegrityConstraintViolationErrorCause) {
     super("Query violates a not NULL integrity constraint.", error);
   }
 }
 
-export class QueueTimeoutError extends ConnectionError {}
+export class QueueTimeoutError extends ConnectionError {
+  public override name = "QueueTimeoutError";
+}
 
 export class SchemaValidationError extends SlonikError {
   public issues: readonly StandardSchemaV1.Issue[];
+
+  public override name = "SchemaValidationError";
 
   public row: QueryResultRow;
 
@@ -173,9 +251,13 @@ export class SchemaValidationError extends SlonikError {
   }
 }
 
-export class SocketTimeoutError extends SlonikError {}
+export class SocketTimeoutError extends SlonikError {
+  public override name = "SocketTimeoutError";
+}
 
 export class StatementCancelledError extends SlonikError {
+  public override name = "StatementCancelledError";
+
   public constructor(error: Error, message = "Statement has been cancelled.") {
     super(message, { cause: error });
   }
@@ -185,12 +267,16 @@ export class StatementCancelledError extends SlonikError {
 // @see https://www.postgresql.org/docs/9.4/static/errcodes-appendix.html
 
 export class StatementTimeoutError extends StatementCancelledError {
+  public override name = "StatementTimeoutError";
+
   public constructor(error: Error) {
     super(error, "Statement has been cancelled due to a statement_timeout.");
   }
 }
 
 export class TupleMovedToAnotherPartitionError extends SlonikError {
+  public override name = "TupleMovedToAnotherPartitionError";
+
   public constructor(error: Error) {
     super("Tuple moved to another partition due to concurrent update.", {
       cause: error,
@@ -199,14 +285,20 @@ export class TupleMovedToAnotherPartitionError extends SlonikError {
 }
 
 export class UnexpectedForeignConnectionError extends SlonikError {
+  public override name = "UnexpectedForeignConnectionError";
+
   public constructor() {
     super("Cannot run a query inside a transaction using a foreign connection.");
   }
 }
 
-export class UnexpectedStateError extends SlonikError {}
+export class UnexpectedStateError extends SlonikError {
+  public override name = "UnexpectedStateError";
+}
 
 export class UniqueIntegrityConstraintViolationError extends IntegrityConstraintViolationError {
+  public override name = "UniqueIntegrityConstraintViolationError";
+
   public constructor(error: IntegrityConstraintViolationErrorCause) {
     super("Query violates a unique integrity constraint.", error);
   }

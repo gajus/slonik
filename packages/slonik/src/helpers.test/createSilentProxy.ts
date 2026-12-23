@@ -3,16 +3,18 @@ import type { AddressInfo, Socket } from "node:net";
 
 /**
  * TCP proxy that can stop forwarding the data that the server sends without closing the connection,
- * like a proxy or a network device that stopped forwarding traffic.
+ * like a proxy or a network device that stopped forwarding traffic. It can also reset the connections.
  */
 export const createSilentProxy = async (target: { host: string; port: number }) => {
   let isSilent = false;
 
+  const clientSockets = new Set<Socket>();
   const sockets = new Set<Socket>();
 
   const server = createServer((clientSocket) => {
     const serverSocket = connect(target.port, target.host);
 
+    clientSockets.add(clientSocket);
     sockets.add(clientSocket);
     sockets.add(serverSocket);
 
@@ -20,6 +22,7 @@ export const createSilentProxy = async (target: { host: string; port: number }) 
       clientSocket.destroy();
       serverSocket.destroy();
 
+      clientSockets.delete(clientSocket);
       sockets.delete(clientSocket);
       sockets.delete(serverSocket);
     };
@@ -55,6 +58,11 @@ export const createSilentProxy = async (target: { host: string; port: number }) 
       });
     },
     port: (server.address() as AddressInfo).port,
+    reset: () => {
+      for (const socket of clientSockets) {
+        socket.resetAndDestroy();
+      }
+    },
     resume: () => {
       isSilent = false;
     },

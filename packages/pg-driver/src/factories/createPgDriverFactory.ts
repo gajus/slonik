@@ -7,14 +7,17 @@ import {
   BackendTerminatedUnexpectedlyError,
   CheckExclusionConstraintViolationError,
   CheckIntegrityConstraintViolationError,
+  DatabaseError,
   ForeignKeyIntegrityConstraintViolationError,
   IdleTransactionTimeoutError,
   InputSyntaxError,
   InvalidInputError,
   NotNullIntegrityConstraintViolationError,
+  SlonikError,
   SocketTimeoutError,
   StatementCancelledError,
   StatementTimeoutError,
+  TupleMovedToAnotherPartitionError,
   UnexpectedStateError,
   UniqueIntegrityConstraintViolationError,
 } from "@slonik/errors";
@@ -23,11 +26,10 @@ import type { Field, Query } from "@slonik/types";
 import { parseDsn } from "@slonik/utilities";
 import type { Socket } from "node:net";
 import { Transform } from "node:stream";
-import { Client } from "pg";
+import { Client, DatabaseError as NativeDatabaseError } from "pg";
 import type {
   Connection,
   CustomTypesConfig,
-  DatabaseError,
   ClientConfig as NativePostgresClientConfiguration,
 } from "pg";
 import QueryStream from "pg-query-stream";
@@ -187,10 +189,6 @@ const queryPoolPostgresTypes = async (
   }
 };
 
-const isErrorWithCode = (error: Error): error is DatabaseError => {
-  return "code" in error;
-};
-
 type SocketTimeout = {
   /**
    * Starts waiting for the server. Returns a function that stops waiting; calling it more than once has no effect.
@@ -296,11 +294,16 @@ const forgetDeallocatedStatements = (client: Client) => {
   });
 };
 
-// query is not available for connection-level errors.
-// TODO evaluate if we can remove query from the error object.
-// I suspect we should not be even using InputSyntaxError as one of the error types.
-// @see https://github.com/gajus/slonik/issues/557
-const wrapError = (error: Error, query: null | Query) => {
+// The errors that connections failed with. `pg` rejects the queries that are in progress with the error that it emits.
+const connectionErrors = new WeakSet<Error>();
+
+const mapError = (error: Error, query: null | Query): Error => {
+  if (error instanceof SocketTimeoutError) {
+    // The same error rejects the query and is emitted by the client, and `pg` replaces the stack trace of the error that
+    // rejects a query. A separate error for each keeps the stack traces of both.
+    return new SocketTimeoutError(error.message);
+  }
+
   if (error.message.toLowerCase().includes("connection terminated unexpectedly")) {
     return new BackendTerminatedUnexpectedlyError(error);
   }
@@ -309,8 +312,14 @@ const wrapError = (error: Error, query: null | Query) => {
     return new BackendTerminatedError(error);
   }
 
-  if (!isErrorWithCode(error)) {
-    return error;
+  if (error.message.startsWith("Prepared statements must be unique")) {
+    return new InvalidInputError(error.message, { cause: error });
+  }
+
+  if (!(error instanceof NativeDatabaseError)) {
+    // The connection failed, e.g. "read ECONNRESET". Otherwise, the error is not related to the database, e.g. it is
+    // thrown by a type parser.
+    return connectionErrors.has(error) ? new BackendTerminatedUnexpectedlyError(error) : error;
   }
 
   if (error.code === "22P02") {
@@ -357,6 +366,16 @@ const wrapError = (error: Error, query: null | Query) => {
     return new CheckIntegrityConstraintViolationError(error);
   }
 
+  if (
+    error.code === "40001" &&
+    // The code alone is not enough to distinguish between a moved tuple and other serialization failures.
+    error.message.includes(
+      "tuple to be locked was already moved to another partition due to concurrent update",
+    )
+  ) {
+    return new TupleMovedToAnotherPartitionError(error);
+  }
+
   if (error.code === "42601") {
     if (!query) {
       return new UnexpectedStateError("Expected query to be provided");
@@ -365,7 +384,21 @@ const wrapError = (error: Error, query: null | Query) => {
     return new InputSyntaxError(error, query);
   }
 
-  return error;
+  return new DatabaseError(error);
+};
+
+// query is available for connection-level errors only if the connection fails while a query is in progress.
+// TODO evaluate if we can remove query from the error object.
+// I suspect we should not be even using InputSyntaxError as one of the error types.
+// @see https://github.com/gajus/slonik/issues/557
+const wrapError = (error: Error, query: null | Query) => {
+  const wrappedError = mapError(error, query);
+
+  if (query && wrappedError instanceof SlonikError) {
+    wrappedError.sql ??= query.sql;
+  }
+
+  return wrappedError;
 };
 
 export const createPgDriverFactory = (): DriverFactory => {
@@ -429,10 +462,17 @@ export const createPgDriverFactory = (): DriverFactory => {
         const clientSocketTimeout =
           typeof socketTimeout === "number" ? createSocketTimeout(client, socketTimeout) : null;
 
+        // The queries that did not complete yet, in the order in which the client runs them.
+        const pendingQueries = new Set<Query>();
+
         // We will see this triggered when the connection is terminated, e.g.
         // "terminates transactions that are idle beyond idleInTransactionSessionTimeout" test.
         const onError = (error) => {
-          clientEventEmitter.emit("error", wrapError(error, null));
+          connectionErrors.add(error);
+
+          const [activeQuery = null] = pendingQueries;
+
+          clientEventEmitter.emit("error", wrapError(error, activeQuery));
         };
 
         const onNotice = (notice) => {
@@ -464,6 +504,13 @@ export const createPgDriverFactory = (): DriverFactory => {
             client.removeListener("notice", onNotice);
           },
           query: async (sql, values, queryOptions) => {
+            const query: Query = {
+              sql,
+              values: values as readonly PrimitiveValueExpression[],
+            };
+
+            pendingQueries.add(query);
+
             const stopWaiting = clientSocketTimeout?.wait();
 
             let result;
@@ -484,11 +531,10 @@ export const createPgDriverFactory = (): DriverFactory => {
                 result = await client.query(sql, values as unknown[]);
               }
             } catch (error) {
-              throw wrapError(error, {
-                sql,
-                values: values as readonly PrimitiveValueExpression[],
-              });
+              throw wrapError(error, query);
             } finally {
+              pendingQueries.delete(query);
+
               stopWaiting?.();
             }
 
@@ -509,6 +555,11 @@ export const createPgDriverFactory = (): DriverFactory => {
             };
           },
           stream: (sql, values, streamOptions) => {
+            const query: Query = {
+              sql,
+              values: values as readonly PrimitiveValueExpression[],
+            };
+
             let fields: readonly Field[] = [];
 
             // `rowDescription` will not fire if the query produces a syntax error.
@@ -541,6 +592,12 @@ export const createPgDriverFactory = (): DriverFactory => {
               },
             });
 
+            pendingQueries.add(query);
+
+            transform.once("close", () => {
+              pendingQueries.delete(query);
+            });
+
             const startStream = (types?: CustomTypesConfig) => {
               const queryStream = new QueryStream(sql, values as unknown[], { types });
 
@@ -557,13 +614,7 @@ export const createPgDriverFactory = (): DriverFactory => {
               });
 
               stream.on("error", (error) => {
-                transform.emit(
-                  "error",
-                  wrapError(error, {
-                    sql,
-                    values: values as PrimitiveValueExpression[],
-                  }),
-                );
+                transform.emit("error", wrapError(error, query));
               });
 
               stream.pipe(transform);
@@ -592,12 +643,7 @@ export const createPgDriverFactory = (): DriverFactory => {
                   }
                 },
                 (error) => {
-                  transform.destroy(
-                    wrapError(error, {
-                      sql,
-                      values: values as PrimitiveValueExpression[],
-                    }),
-                  );
+                  transform.destroy(wrapError(error, query));
                 },
               );
             } else {

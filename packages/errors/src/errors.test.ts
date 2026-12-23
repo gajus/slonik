@@ -1,5 +1,6 @@
 import {
   ConnectionError,
+  DatabaseError,
   ForeignKeyIntegrityConstraintViolationError,
   NotNullIntegrityConstraintViolationError,
   QueueTimeoutError,
@@ -8,12 +9,66 @@ import {
   StatementTimeoutError,
   UniqueIntegrityConstraintViolationError,
 } from "./errors.js";
+import * as errors from "./index.js";
 import test from "ava";
 
 test("should be able to create an error", (t) => {
   const error = new SlonikError("foo");
 
   t.true(error instanceof Error);
+});
+
+for (const [name, ErrorClass] of Object.entries(errors)) {
+  test(`${name} is named after its class`, (t) => {
+    // The constructors expect different arguments, all of which are errors, queries and lists.
+    const error = new (ErrorClass as any)(new Error("foo"), { sql: "", values: [] }, []);
+
+    t.true(error instanceof SlonikError);
+    t.is(error.name, name);
+    t.true(error.stack.startsWith(`${name}: `));
+  });
+}
+
+test("has the code of the error that caused it", (t) => {
+  const cause = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:5432"), {
+    code: "ECONNREFUSED",
+  });
+
+  t.is(new ConnectionError("foo", { cause }).code, "ECONNREFUSED");
+  t.is(
+    new ConnectionError("foo", { cause: new ConnectionError("bar", { cause }) }).code,
+    "ECONNREFUSED",
+  );
+});
+
+test("does not have properties that do not apply", (t) => {
+  const error = new SlonikError("foo", { cause: new Error("bar") });
+
+  t.false("code" in error);
+  t.false("sql" in error);
+});
+
+test("DatabaseError describes the error that the database reported", (t) => {
+  const cause = Object.assign(new Error("Insufficient funds"), {
+    code: "P0001",
+    detail: "The balance is 10.",
+    hint: "Top up the account.",
+  });
+
+  const error = new DatabaseError(cause);
+
+  t.is(error.message, "Insufficient funds");
+  t.is(error.code, "P0001");
+  t.is(error.detail, "The balance is 10.");
+  t.is(error.hint, "Top up the account.");
+  t.is(error.cause, cause);
+});
+
+test("detail and hint of DatabaseError are null when they are not reported", (t) => {
+  const error = new DatabaseError(new Error("foo"));
+
+  t.is(error.detail, null);
+  t.is(error.hint, null);
 });
 
 test("QueueTimeoutError is a ConnectionError", (t) => {

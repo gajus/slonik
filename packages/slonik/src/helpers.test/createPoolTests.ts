@@ -3,6 +3,7 @@
 
 import {
   BackendTerminatedError,
+  BackendTerminatedUnexpectedlyError,
   ConnectionError,
   createPool,
   DataIntegrityError,
@@ -14,7 +15,7 @@ import {
   sql,
   stringifyDsn,
 } from "../index.js";
-import type { DatabasePoolConnection } from "../index.js";
+import type { DatabasePool, DatabasePoolConnection } from "../index.js";
 import { createSilentProxy } from "./createSilentProxy.js";
 import type { TestContextType } from "./createTestRunner.js";
 import { waitForConnectionRelease } from "./waitForConnectionRelease.js";
@@ -491,17 +492,18 @@ export const createPoolTests = (test: TestFn<TestContextType>, driverFactory: Dr
 
     const startTime = Date.now();
 
-    const error = await t.throwsAsync(
-      pool.query(sql.unsafe`
-        SELECT 1
-      `),
-      {
-        instanceOf: QueueTimeoutError,
-        message: "Connection pool is full and no connection became available within 100 ms.",
-      },
-    );
+    const runQuery = async () => {
+      return await pool.query(sql.unsafe`SELECT ${1}::int4`);
+    };
+
+    const error = await t.throwsAsync(runQuery(), {
+      instanceOf: QueueTimeoutError,
+      message: "Connection pool is full and no connection became available within 100 ms.",
+    });
 
     t.true(error instanceof ConnectionError);
+    t.is(error?.sql, "SELECT $1::int4");
+    t.regex(error?.stack ?? "", /at async runQuery /u);
 
     // The query is not retried, and fails before the blocking query releases the connection.
     t.true(Date.now() - startTime < 1_000);
@@ -1011,10 +1013,14 @@ export const createPoolTests = (test: TestFn<TestContextType>, driverFactory: Dr
       waitingClients: 0,
     });
 
-    const error = await t.throwsAsync(
+    const error = await t.throwsAsync<ConnectionError>(
       pool.oneFirst(sql.unsafe`
         SELECT pg_backend_pid();
       `),
+      {
+        code: "28P01",
+        instanceOf: ConnectionError,
+      },
     );
 
     // @ts-expect-error TODO
@@ -1251,6 +1257,180 @@ export const createPoolTests = (test: TestFn<TestContextType>, driverFactory: Dr
 
     // The pool replaced the connection.
     t.not(await pool.oneFirst(sql.unsafe`SELECT pg_backend_pid()`), firstConnectionPid);
+
+    await pool.end();
+  });
+
+  for (const [description, routine] of Object.entries({
+    connection: async (pool: DatabasePool) => {
+      return await pool.connect(async (connection) => {
+        const runConnectionQuery = async () => {
+          return await connection.query(sql.unsafe`SELECT ${1}::int4`);
+        };
+
+        return await runConnectionQuery();
+      });
+    },
+    pool: async (pool: DatabasePool) => {
+      return await pool.query(sql.unsafe`SELECT ${1}::int4`);
+    },
+  })) {
+    test(`SocketTimeoutError identifies the query and the code that ran it (${description})`, async (t) => {
+      t.timeout(10_000);
+
+      const connectionOptions = parseDsn(t.context.dsn);
+
+      const proxy = await createSilentProxy({
+        host: connectionOptions.host ?? "localhost",
+        port: connectionOptions.port ?? 5_432,
+      });
+
+      t.teardown(proxy.close);
+
+      const pool = await createPool(
+        stringifyDsn({ ...connectionOptions, host: "127.0.0.1", port: proxy.port }),
+        {
+          driverFactory,
+          maxPoolSize: 1,
+          socketTimeout: 200,
+        },
+      );
+
+      await pool.query(sql.unsafe`SELECT 1`);
+      await waitForConnectionRelease(pool);
+
+      proxy.silence();
+
+      const runQuery = async () => {
+        return await routine(pool);
+      };
+
+      const error = await t.throwsAsync(runQuery(), { instanceOf: SocketTimeoutError });
+
+      t.is(error?.sql, "SELECT $1::int4");
+      t.regex(error?.stack ?? "", /at async runQuery /u);
+
+      proxy.resume();
+
+      await pool.end();
+    });
+  }
+
+  for (const [description, query] of Object.entries({
+    "without values": sql.unsafe`SELECT pg_sleep(5)`,
+    "with values": sql.unsafe`SELECT pg_sleep(${5})`,
+  })) {
+    test(`the error of a connection that is reset identifies the query that was in progress (${description})`, async (t) => {
+      t.timeout(10_000);
+
+      const connectionOptions = parseDsn(t.context.dsn);
+
+      const proxy = await createSilentProxy({
+        host: connectionOptions.host ?? "localhost",
+        port: connectionOptions.port ?? 5_432,
+      });
+
+      t.teardown(proxy.close);
+
+      const pool = await createPool(
+        stringifyDsn({ ...connectionOptions, host: "127.0.0.1", port: proxy.port }),
+        {
+          driverFactory,
+        },
+      );
+
+      const runQuery = async () => {
+        return await pool.query(query);
+      };
+
+      const [error] = await Promise.all([
+        t.throwsAsync(runQuery(), { instanceOf: BackendTerminatedUnexpectedlyError }),
+        delay(500).then(proxy.reset),
+      ]);
+
+      t.is(error?.sql, query.sql.replace("$slonik_", "$"));
+      t.regex(error?.stack ?? "", /at async runQuery /u);
+
+      await pool.end();
+    });
+  }
+
+  test("the error of a connection that is lost during a commit identifies the statement", async (t) => {
+    t.timeout(10_000);
+
+    const connectionOptions = parseDsn(t.context.dsn);
+
+    const proxy = await createSilentProxy({
+      host: connectionOptions.host ?? "localhost",
+      port: connectionOptions.port ?? 5_432,
+    });
+
+    t.teardown(proxy.close);
+
+    const pool = await createPool(
+      stringifyDsn({ ...connectionOptions, host: "127.0.0.1", port: proxy.port }),
+      {
+        driverFactory,
+        socketTimeout: 200,
+      },
+    );
+
+    const runTransaction = async () => {
+      await pool.transaction(async (transaction) => {
+        await transaction.query(sql.unsafe`SELECT 1`);
+
+        proxy.silence();
+      });
+    };
+
+    const error = await t.throwsAsync(runTransaction(), { instanceOf: SocketTimeoutError });
+
+    // The transaction may have been committed.
+    t.is(error?.sql, "COMMIT");
+    t.regex(error?.stack ?? "", /at async runTransaction /u);
+
+    proxy.resume();
+
+    await pool.end();
+  });
+
+  test("the error of a lost connection identifies the query that was in progress", async (t) => {
+    t.timeout(10_000);
+
+    const connectionOptions = parseDsn(t.context.dsn);
+
+    const proxy = await createSilentProxy({
+      host: connectionOptions.host ?? "localhost",
+      port: connectionOptions.port ?? 5_432,
+    });
+
+    t.teardown(proxy.close);
+
+    const pool = await createPool(
+      stringifyDsn({ ...connectionOptions, host: "127.0.0.1", port: proxy.port }),
+      {
+        driverFactory,
+        socketTimeout: 200,
+      },
+    );
+
+    const error = await t.throwsAsync(
+      pool.transaction(async (transaction) => {
+        proxy.silence();
+
+        transaction.query(sql.unsafe`SELECT ${1}::int4`).catch(() => {});
+
+        await delay(50);
+
+        // The transaction is rolled back while the query is in progress.
+        throw new Error("foo");
+      }),
+      { instanceOf: SocketTimeoutError },
+    );
+
+    t.is(error?.sql, "SELECT $1::int4");
+
+    proxy.resume();
 
     await pool.end();
   });
