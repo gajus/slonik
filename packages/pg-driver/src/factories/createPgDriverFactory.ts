@@ -25,6 +25,7 @@ import type { Socket } from "node:net";
 import { Transform } from "node:stream";
 import { Client } from "pg";
 import type {
+  Connection,
   CustomTypesConfig,
   DatabaseError,
   ClientConfig as NativePostgresClientConfiguration,
@@ -276,6 +277,25 @@ const waitWhileFetchingRows = (queryStream: QueryStream, socketTimeout: SocketTi
   };
 };
 
+/**
+ * `pg` prepares a named statement the first time a connection uses it, and only executes it from then on. It does not
+ * notice when the server deallocates the statement, after which executing it fails ("prepared statement … does not
+ * exist"). This makes `pg` forget the statements once the server deallocates all of them, so that it prepares them again.
+ */
+const forgetDeallocatedStatements = (client: Client) => {
+  const connection = client.connection as Connection & {
+    parsedStatements: Record<string, string>;
+  };
+
+  // The command of a query result is only the first word of the command tag, which is not enough to distinguish between
+  // `DISCARD ALL` (resets the connection by default) and e.g. `DISCARD PLANS`, which does not deallocate statements.
+  connection.on("commandComplete", ({ text }: { text: string }) => {
+    if (text === "DISCARD ALL" || text === "DEALLOCATE ALL") {
+      connection.parsedStatements = {};
+    }
+  });
+};
+
 // query is not available for connection-level errors.
 // TODO evaluate if we can remove query from the error object.
 // I suspect we should not be even using InputSyntaxError as one of the error types.
@@ -403,6 +423,8 @@ export const createPgDriverFactory = (): DriverFactory => {
         }
 
         const client = new Client(perConnectionConfig);
+
+        forgetDeallocatedStatements(client);
 
         const clientSocketTimeout =
           typeof socketTimeout === "number" ? createSocketTimeout(client, socketTimeout) : null;

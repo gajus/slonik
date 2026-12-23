@@ -2091,4 +2091,88 @@ export const createIntegrationTests = (
 
     await pool.end();
   });
+
+  const createPreparedQuery = (value: number) => {
+    return sql.prepared(
+      "get_value",
+      z.object({ pid: z.number(), value: z.number() }),
+    )`SELECT pg_backend_pid() AS pid, ${value}::int4 AS value`;
+  };
+
+  test("executes named prepared statement after the connection is reset", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+      maxPoolSize: 1,
+    });
+
+    // The connection is reset whenever it is released. DISCARD ALL (the default resetConnection)
+    // deallocates prepared statements, so the statement has to be prepared again.
+    const results = [
+      await pool.one(createPreparedQuery(1)),
+      await pool.one(createPreparedQuery(2)),
+      await pool.connect((connection) => connection.one(createPreparedQuery(3))),
+      await pool.connect((connection) => connection.one(createPreparedQuery(4))),
+    ];
+
+    // Every query used the same connection.
+    const { pid } = results[0];
+
+    t.deepEqual(results, [
+      { pid, value: 1 },
+      { pid, value: 2 },
+      { pid, value: 3 },
+      { pid, value: 4 },
+    ]);
+
+    await pool.end();
+  });
+
+  test("executes named prepared statement after DEALLOCATE ALL", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    await pool.connect(async (connection) => {
+      t.like(await connection.one(createPreparedQuery(1)), { value: 1 });
+
+      await connection.query(sql.unsafe`DEALLOCATE ALL`);
+
+      t.like(await connection.one(createPreparedQuery(2)), { value: 2 });
+    });
+
+    await pool.end();
+  });
+
+  test("reuses the name of a prepared statement after the connection is reset", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+      maxPoolSize: 1,
+    });
+
+    const ValueSchema = z.object({
+      value: z.number(),
+    });
+
+    t.is(await pool.oneFirst(sql.prepared("get_value", ValueSchema)`SELECT 1 AS value`), 1);
+    t.is(await pool.oneFirst(sql.prepared("get_value", ValueSchema)`SELECT 2 AS value`), 2);
+
+    await pool.end();
+  });
+
+  test("keeps named prepared statement if resetConnection does not deallocate it", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+      maxPoolSize: 1,
+      resetConnection: async ({ query }) => {
+        await query("DISCARD TEMP");
+      },
+    });
+
+    t.like(await pool.one(createPreparedQuery(1)), { value: 1 });
+
+    // Preparing the statement again would fail, because a statement with the same name exists.
+    t.like(await pool.one(createPreparedQuery(2)), { value: 2 });
+
+    await pool.end();
+  });
 };

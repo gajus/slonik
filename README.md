@@ -2463,7 +2463,7 @@ await pool.connect(async (connection) => {
 > - `DISCARD ALL` is executed (which is the default `resetConnection` behavior)
 > - The statement is explicitly deallocated with `DEALLOCATE`
 >
-> For this reason, named prepared statements should be used within a single connection session (using `pool.connect()`) or within a transaction. If you use named prepared statements without `pool.connect()`, each query may be executed on a different connection from the pool, and the prepared statement may not exist.
+> For this reason, named prepared statements should be used within a single connection session (using `pool.connect()`) or within a transaction. If you use named prepared statements without `pool.connect()`, the connection is reset after every query, so the statement is prepared again each time it is used and there is no benefit over an unnamed statement.
 
 #### When to use named prepared statements
 
