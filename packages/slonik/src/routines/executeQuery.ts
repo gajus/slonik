@@ -352,7 +352,7 @@ const executeQueryInternal = async (
 
   poolClientState.activeQuery = activeQuery;
 
-  if (!stream) {
+  if (poolClientState.activeStreamCount === 0) {
     poolClientState.pendingQueries.add(activeQuery.promise);
   }
 
@@ -819,10 +819,16 @@ export const executeQuery = async (
   queryOptions?: QueryOptions,
 ): Promise<QueryResult<Record<string, PrimitiveValueExpression>> | StreamResult> => {
   const execute = async () => {
+    const poolClientState = getPoolClientState(connection);
+
+    if (stream) {
+      poolClientState.activeStreamCount++;
+    }
+
     let endQuery: ReturnType<NonNullable<ConnectionPoolClient["registerQuery"]>> | undefined;
 
     try {
-      endQuery = connection.registerQuery?.(stream);
+      endQuery = connection.registerQuery?.();
 
       return await executeQueryInternal(
         connectionLogger,
@@ -843,6 +849,10 @@ export const executeQuery = async (
 
       throw error;
     } finally {
+      if (stream) {
+        poolClientState.activeStreamCount--;
+      }
+
       // E.g. an interceptor produced the result.
       endQuery?.();
     }

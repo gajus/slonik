@@ -30,7 +30,7 @@ const execTransaction: InternalTransactionFunction = async (
   }
 
   // The queries that were issued before the transaction, or at the same time, must not become a part of it. This does not
-  // wait for streams, because the transaction can be the consumer of a stream.
+  // wait for streams and the queries that wait for them, because the transaction can be the consumer of a stream.
   do {
     await [...poolClientState.pendingQueries].at(-1);
   } while (poolClientState.pendingQueries.size > 0);

@@ -175,7 +175,7 @@ export const nestedTransaction: InternalNestedTransactionFunction = async (
     poolClientState.transactionDepth = newTransactionDepth;
 
     // The queries that the parent transaction has issued must not become a part of the nested transaction. This does not
-    // wait for streams, because the nested transaction can be the consumer of a stream.
+    // wait for streams and the queries that wait for them, because the nested transaction can be the consumer of a stream.
     if (precedingQueries.length > 0) {
       await Promise.allSettled(precedingQueries);
     }

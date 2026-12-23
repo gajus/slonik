@@ -31,6 +31,7 @@ beforeEach((t) => {
   t.context.executionRoutine = () => {};
 
   poolClientStateMap.set(t.context.connection, {
+    activeStreamCount: 0,
     connectionId: "1",
     pendingQueries: new Set(),
     poolId: "1",
@@ -269,6 +270,7 @@ test("transaction errors are not handled if the function was called by a transac
   const connection = createConnectionStub();
 
   poolClientStateMap.set(connection, {
+    activeStreamCount: 0,
     connectionId: "1",
     pendingQueries: new Set(),
     poolId: "1",

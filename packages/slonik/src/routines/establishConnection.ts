@@ -29,6 +29,7 @@ const acquireConnection = async (
       connection = await pool.acquire(signal);
 
       poolClientStateMap.set(connection, {
+        activeStreamCount: 0,
         connectionId: generateUid(),
         pendingQueries: new Set(),
         poolId: pool.id(),

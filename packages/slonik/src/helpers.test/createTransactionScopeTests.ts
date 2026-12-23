@@ -498,6 +498,11 @@ export const createTransactionScopeTests = (
     const { assertEntries, insert, pool } = await setup(t);
 
     await pool.connect(async (connection) => {
+      // A stream that has ended does not matter.
+      await connection.stream(noRows, (stream) => {
+        stream.resume();
+      });
+
       await Promise.all([
         insert(connection, "a"),
         insert(connection, "b"),
@@ -565,16 +570,19 @@ export const createTransactionScopeTests = (
           },
         );
 
+        // Waits for the stream.
+        const query = insert(connection, "b");
+
         await connection.transaction(async (transaction) => {
           t.is((await output.toArray()).length, 1_000);
 
-          await insert(transaction, "b");
+          await insert(transaction, "c");
         });
 
-        await stream;
+        await Promise.all([stream, query]);
       });
 
-      await assertEntries(["a", "b"]);
+      await assertEntries(["a", "b", "c"]);
     });
   }
 
@@ -582,6 +590,11 @@ export const createTransactionScopeTests = (
     const { assertEntries, insert, pool } = await setup(t);
 
     await pool.transaction(async (transaction) => {
+      // A stream that has ended does not matter.
+      await transaction.stream(noRows, (stream) => {
+        stream.resume();
+      });
+
       await Promise.all([
         insert(transaction, "a"),
         insert(transaction, "b"),

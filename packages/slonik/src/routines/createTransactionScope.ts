@@ -26,7 +26,8 @@ export type TransactionScope = {
    */
   readonly getClient: () => ConnectionPoolClient;
   /**
-   * The queries that have been issued, but have not been executed. Does not include streams.
+   * The queries that have been issued, but have not been executed. Does not include streams and the queries that wait for
+   * them.
    */
   readonly getPendingQueries: () => ReadonlyArray<Promise<void>>;
   readonly hasEnded: () => boolean;
@@ -38,7 +39,7 @@ export type TransactionScope = {
    * Makes the transaction wait for a query (or a nested transaction). Returns a function that must be called once the
    * query has been executed.
    */
-  readonly registerQuery: (isStream?: boolean) => (error?: Error) => void;
+  readonly registerQuery: () => (error?: Error) => void;
 };
 
 /**
@@ -58,7 +59,7 @@ export const createTransactionScope = (
   // Queries that have been issued, but have not been executed.
   const pendingQueries = new Set<Promise<void>>();
 
-  // Streams that have been issued, but have not started.
+  // Streams that have been issued, but have not started, and the queries that wait for a stream.
   const pendingStreams = new Set<Promise<void>>();
 
   let ended = false;
@@ -74,10 +75,10 @@ export const createTransactionScope = (
     }
   };
 
-  const registerQuery = (isStream: boolean = false) => {
+  const registerQuery = () => {
     assertNotEnded();
 
-    const queries = isStream ? pendingStreams : pendingQueries;
+    const queries = poolClientState.activeStreamCount > 0 ? pendingStreams : pendingQueries;
 
     const { promise, reject, resolve } = Promise.withResolvers<void>();
 
