@@ -18,7 +18,7 @@ export const interpolatePositionalParameterReferences = (
     .map((match) => {
       return Number.parseInt(match.replace("$slonik_", "").replace("$", ""), 10);
     })
-    .toSorted();
+    .toSorted((left, right) => left - right);
 
   if (bindingNames[bindingNames.length - 1] > inputValues.length) {
     throw new InvalidInputError(

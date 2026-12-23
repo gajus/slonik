@@ -39,6 +39,20 @@ test("throws an error if the greatest parameter position is greater than the num
   );
 });
 
+test("throws an error if a value is missing for a parameter position that has multiple digits", (t) => {
+  t.throws(
+    () => {
+      interpolatePositionalParameterReferences(
+        "($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        [1, 2, 3, 4, 5, 6, 7, 8, 9],
+      );
+    },
+    {
+      message: "The greatest parameter position is greater than the number of parameter values.",
+    },
+  );
+});
+
 test("throws an error if least parameter is greater than 1", (t) => {
   t.throws(
     () => {
