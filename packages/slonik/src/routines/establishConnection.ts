@@ -2,7 +2,12 @@ import type { ConnectionPool, ConnectionPoolClient } from "../factories/createCo
 import { poolClientStateMap } from "../state.js";
 import type { Logger } from "../types.js";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
-import { ConnectionError, QueueTimeoutError, UnexpectedStateError } from "@slonik/errors";
+import {
+  ConnectionError,
+  QueueTimeoutError,
+  StatementCancelledError,
+  UnexpectedStateError,
+} from "@slonik/errors";
 import { generateUid } from "@slonik/utilities";
 import { serializeError } from "serialize-error";
 
@@ -12,6 +17,7 @@ const acquireConnection = async (
   parentLog: Logger,
   pool: ConnectionPool,
   connectionRetryLimit: number,
+  signal?: AbortSignal,
 ) => {
   let connection: ConnectionPoolClient;
 
@@ -20,7 +26,7 @@ const acquireConnection = async (
     remainingConnectionRetryLimit--;
 
     try {
-      connection = await pool.acquire();
+      connection = await pool.acquire(signal);
 
       poolClientStateMap.set(connection, {
         connectionId: generateUid(),
@@ -32,6 +38,10 @@ const acquireConnection = async (
 
       break;
     } catch (error) {
+      if (error instanceof StatementCancelledError) {
+        throw error;
+      }
+
       parentLog.error(
         {
           error: serializeError(error),
@@ -71,14 +81,15 @@ export const establishConnection = async (
   pool: ConnectionPool,
   connectionRetryLimit: number,
   tracing: boolean = true,
+  signal?: AbortSignal,
 ) => {
   if (!tracing) {
-    return await acquireConnection(parentLog, pool, connectionRetryLimit);
+    return await acquireConnection(parentLog, pool, connectionRetryLimit, signal);
   }
 
   return await tracer.startActiveSpan("slonik.acquireConnection", async (span) => {
     try {
-      return await acquireConnection(parentLog, pool, connectionRetryLimit);
+      return await acquireConnection(parentLog, pool, connectionRetryLimit, signal);
     } catch (error) {
       span.recordException(error);
       span.setStatus({

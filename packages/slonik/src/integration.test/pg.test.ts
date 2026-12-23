@@ -1,6 +1,7 @@
 import { createPool } from "../factories/createPool.js";
 import { createIntegrationTests } from "../helpers.test/createIntegrationTests.js";
 import { createPoolTests } from "../helpers.test/createPoolTests.js";
+import { createQueryOptionsTests } from "../helpers.test/createQueryOptionsTests.js";
 import { createTestRunner } from "../helpers.test/createTestRunner.js";
 import { sql } from "../index.js";
 import { createPgDriverFactory } from "@slonik/pg-driver";
@@ -12,6 +13,8 @@ const { test } = createTestRunner(driverFactory, "pg");
 createIntegrationTests(test, driverFactory);
 
 createPoolTests(test, driverFactory);
+
+createQueryOptionsTests(test, driverFactory);
 
 test("returns expected query result object (NOTICE)", async (t) => {
   const pool = await createPool(t.context.dsn, {

@@ -10,14 +10,16 @@ const executionRoutine: ExecutionRoutine = async (
   finalValues,
   _queryContext,
   queryTokens,
+  queryOptions,
 ) => {
   const result: DriverQueryResult & { notices?: DriverNotice[] } = await finalConnection.query(
     finalSql,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     finalValues as any[],
-    // Pass query options (statement name for prepared statements and per-query type parsers)
-    queryTokens.name || queryTokens.typeParsers
-      ? { name: queryTokens.name, typeParsers: queryTokens.typeParsers }
+    // Pass query options (the options of the query method, statement name for prepared statements
+    // and per-query type parsers)
+    queryTokens.name || queryTokens.typeParsers || queryOptions
+      ? { ...queryOptions, name: queryTokens.name, typeParsers: queryTokens.typeParsers }
       : undefined,
   );
 
@@ -43,6 +45,7 @@ export const query: InternalQueryMethod = async (
   clientConfiguration,
   slonikSql,
   inheritedQueryId,
+  queryOptions,
   integrityValidation,
 ) => {
   try {
@@ -55,6 +58,7 @@ export const query: InternalQueryMethod = async (
       executionRoutine,
       false,
       integrityValidation,
+      queryOptions,
     );
   } catch (error) {
     if (error instanceof SlonikError) {

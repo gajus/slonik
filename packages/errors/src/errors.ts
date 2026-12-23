@@ -256,6 +256,9 @@ export class SocketTimeoutError extends SlonikError {
 }
 
 export class StatementCancelledError extends SlonikError {
+  // query_canceled. The cause does not have it if the statement was cancelled before it was sent to the database.
+  public override readonly code: string = "57014";
+
   public override name = "StatementCancelledError";
 
   public constructor(error: Error, message = "Statement has been cancelled.") {

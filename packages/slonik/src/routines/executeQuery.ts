@@ -11,12 +11,15 @@ import type {
   Query,
   QueryContext,
   QueryId,
+  QueryOptions,
   QueryResult,
   QueryResultRow,
   StreamResult,
 } from "../types.js";
+import { assertTimeout } from "./assertTimeout.js";
 import { getStackTrace } from "./getStackTrace.js";
 import { identifyFailedQuery } from "./identifyFailedQuery.js";
+import { waitUnlessCancelled } from "./waitUnlessCancelled.js";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
 import type { DriverNotice, DriverTypeParser } from "@slonik/driver";
 import {
@@ -56,6 +59,7 @@ export type ExecutionRoutine = (
   values: readonly PrimitiveValueExpression[],
   queryContext: QueryContext,
   query: Query,
+  queryOptions?: QueryOptions,
 ) => Promise<GenericQueryResult>;
 
 type GenericQueryResult = QueryResult<QueryResultRow> | StreamResult;
@@ -64,6 +68,7 @@ type TransactionQuery = {
   readonly executionContext: QueryContext;
   readonly executionRoutine: ExecutionRoutine;
   readonly name?: string;
+  readonly queryOptions?: QueryOptions;
   readonly sql: string;
   readonly typeParsers?: readonly DriverTypeParser[];
   readonly values: readonly PrimitiveValueExpression[];
@@ -108,6 +113,7 @@ const retryQuery = async (
           typeParsers: query.typeParsers,
           values: query.values,
         },
+        query.queryOptions,
       );
 
       // If the attempt succeeded break out of the loop
@@ -146,6 +152,7 @@ const executeQueryInternal = async (
   executionRoutine: ExecutionRoutine,
   integrityValidation?: IntegrityValidation,
   stream: boolean = false,
+  queryOptions?: QueryOptions,
 ): Promise<
   QueryResult<Record<string, PrimitiveValueExpression>> | StreamResult
   // eslint-disable-next-line complexity
@@ -173,6 +180,8 @@ const executeQueryInternal = async (
       "Unexpected SQL input. Query cannot be empty. Found only value binding.",
     );
   }
+
+  assertTimeout("statementTimeout", queryOptions?.statementTimeout, 1, InvalidInputError);
 
   const transactionStore = transactionContext.getStore();
 
@@ -338,18 +347,15 @@ const executeQueryInternal = async (
 
   const activeQuery = Promise.withResolvers<null>();
 
-  const blockingPromise = poolClientState.activeQuery?.promise ?? null;
+  let blockingPromise = poolClientState.activeQuery?.promise ?? null;
 
   poolClientState.activeQuery = activeQuery;
-
-  await blockingPromise;
-
-  connection.on("notice", noticeListener);
 
   const queryWithContext = {
     executionContext,
     executionRoutine,
     name: actualQuery.name,
+    queryOptions,
     sql: actualQuery.sql,
     typeParsers: actualQuery.typeParsers,
     values: actualQuery.values,
@@ -358,6 +364,14 @@ const executeQueryInternal = async (
   try {
     try {
       try {
+        await (queryOptions?.signal
+          ? waitUnlessCancelled(Promise.resolve(blockingPromise), queryOptions.signal)
+          : blockingPromise);
+
+        blockingPromise = null;
+
+        connection.on("notice", noticeListener);
+
         // eslint-disable-next-line require-atomic-updates
         result = await executionRoutine(
           connection,
@@ -365,6 +379,7 @@ const executeQueryInternal = async (
           actualQuery.values,
           executionContext,
           actualQuery,
+          queryOptions,
         );
       } catch (error) {
         const shouldRetry =
@@ -412,7 +427,8 @@ const executeQueryInternal = async (
     } finally {
       connection.off("notice", noticeListener);
 
-      activeQuery.resolve(null);
+      // If the query was cancelled while it waited for the previous query, then the next query waits for that query.
+      activeQuery.resolve(blockingPromise);
     }
   } catch (error) {
     identifyFailedQuery(error, actualQuery.sql);
@@ -779,6 +795,7 @@ export const executeQuery = async (
   executionRoutine: ExecutionRoutine,
   stream: boolean,
   integrityValidation?: IntegrityValidation,
+  queryOptions?: QueryOptions,
 ): Promise<QueryResult<Record<string, PrimitiveValueExpression>> | StreamResult> => {
   if (!clientConfiguration.tracing) {
     try {
@@ -791,6 +808,7 @@ export const executeQuery = async (
         executionRoutine,
         integrityValidation,
         stream,
+        queryOptions,
       );
     } catch (error) {
       identifyFailedQuery(error, query.sql);
@@ -817,6 +835,7 @@ export const executeQuery = async (
           executionRoutine,
           integrityValidation,
           stream,
+          queryOptions,
         );
       } catch (error) {
         identifyFailedQuery(error, query.sql);

@@ -1,6 +1,7 @@
 /* eslint-disable promise/prefer-await-to-then */
 
 import { Logger } from "../Logger.js";
+import { waitUnlessCancelled } from "../routines/waitUnlessCancelled.js";
 import type { DatabasePoolEventEmitter } from "../types.js";
 import type { Span } from "@opentelemetry/api";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
@@ -11,9 +12,10 @@ import type {
   DriverQueryOptions,
   DriverQueryResult,
   DriverStream,
+  DriverStreamOptions,
   DriverStreamResult,
 } from "@slonik/driver";
-import { QueueTimeoutError, UnexpectedStateError } from "@slonik/errors";
+import { QueueTimeoutError, StatementCancelledError, UnexpectedStateError } from "@slonik/errors";
 import { generateUid } from "@slonik/utilities";
 import { setTimeout as delay } from "node:timers/promises";
 import { serializeError } from "serialize-error";
@@ -25,7 +27,10 @@ const logger = Logger.child({
 });
 
 export type ConnectionPool = {
-  acquire: () => Promise<ConnectionPoolClient>;
+  /**
+   * Stops waiting for a connection when the signal is aborted.
+   */
+  acquire: (signal?: AbortSignal) => Promise<ConnectionPoolClient>;
   end: () => Promise<void>;
   id: () => string;
   state: () => ConnectionPoolState;
@@ -50,7 +55,7 @@ export type ConnectionPoolClient = {
   stream: (
     query: string,
     values?: unknown[],
-    streamOptions?: Pick<DriverQueryOptions, "typeParsers">,
+    streamOptions?: DriverStreamOptions,
   ) => DriverStream<DriverStreamResult>;
 };
 
@@ -492,7 +497,7 @@ export const createConnectionPool = ({
     isEnded = true;
   };
 
-  const acquireConnection = async (span?: Span) => {
+  const acquireConnection = async (span?: Span, signal?: AbortSignal) => {
     if (isEnded) {
       throw new UnexpectedStateError("Connection pool has ended.");
     }
@@ -620,17 +625,41 @@ export const createConnectionPool = ({
 
     waitingClients.push(waitingClient);
 
+    const leaveQueue = () => {
+      const waitingClientIndex = waitingClients.indexOf(waitingClient);
+
+      // A client that has left the queue has been given a connection, or a new connection is being created for it.
+      if (waitingClientIndex === -1) {
+        return false;
+      }
+
+      // Removing the client from the queue ensures that a connection released later goes to the next client.
+      waitingClients.splice(waitingClientIndex, 1);
+
+      return true;
+    };
+
+    if (signal) {
+      const onAbort = () => {
+        if (leaveQueue()) {
+          deferred.reject(new StatementCancelledError(signal.reason));
+        }
+      };
+
+      signal.addEventListener("abort", onAbort);
+
+      const removeAbortListener = () => {
+        signal.removeEventListener("abort", onAbort);
+      };
+
+      deferred.promise.then(removeAbortListener, removeAbortListener);
+    }
+
     if (Number.isFinite(queueTimeout)) {
       const queueTimeoutTimer = setTimeout(() => {
-        const waitingClientIndex = waitingClients.indexOf(waitingClient);
-
-        // A client that has left the queue has been given a connection, or a new connection is being created for it.
-        if (waitingClientIndex === -1) {
+        if (!leaveQueue()) {
           return;
         }
-
-        // Removing the client from the queue ensures that a connection released later goes to the next client.
-        waitingClients.splice(waitingClientIndex, 1);
 
         // A connection that is being destroyed no longer counts toward maximumPoolSize, but the queue is served
         // only once the connection has been destroyed (e.g. after its active query ends). Until then, the pool
@@ -710,9 +739,42 @@ export const createConnectionPool = ({
     );
   };
 
-  const acquire = async () => {
+  const acquireConnectionUnlessCancelled = async (signal: AbortSignal, span?: Span) => {
+    if (signal.aborted) {
+      throw new StatementCancelledError(signal.reason);
+    }
+
+    const connectionPromise = acquireConnection(span, signal);
+
+    try {
+      return await waitUnlessCancelled(connectionPromise, signal);
+    } catch (error) {
+      // The pool still provides the connection if it was being established for this client.
+      connectionPromise
+        .then(
+          async (connection) => {
+            await connection.release();
+          },
+          () => {
+            // The error has been thrown, or the client has left the queue.
+          },
+        )
+        .catch((releaseError) => {
+          logger.warn(
+            {
+              error: serializeError(releaseError),
+            },
+            "error releasing a connection that is no longer needed",
+          );
+        });
+
+      throw error;
+    }
+  };
+
+  const acquire = async (signal?: AbortSignal) => {
     if (!tracing) {
-      return acquireConnection();
+      return signal ? acquireConnectionUnlessCancelled(signal) : acquireConnection();
     }
 
     return tracer.startActiveSpan("slonik.connection.acquire", async (span) => {
@@ -726,7 +788,9 @@ export const createConnectionPool = ({
         span.setAttribute("slonik.pool.waitingClients", waitingClients.length);
         span.setAttribute("slonik.pool.maximumSize", maximumPoolSize);
 
-        return await acquireConnection(span);
+        return await (signal
+          ? acquireConnectionUnlessCancelled(signal, span)
+          : acquireConnection(span));
       } catch (error) {
         span.recordException(error);
         span.setStatus({

@@ -11,10 +11,18 @@ export const any: InternalQueryMethod = async (
   clientConfiguration,
   slonikSql,
   inheritedQueryId,
+  queryOptions,
 ) => {
   const queryId = inheritedQueryId ?? generateUid();
 
-  const { rows } = await query(log, connection, clientConfiguration, slonikSql, queryId);
+  const { rows } = await query(
+    log,
+    connection,
+    clientConfiguration,
+    slonikSql,
+    queryId,
+    queryOptions,
+  );
 
   return rows;
 };

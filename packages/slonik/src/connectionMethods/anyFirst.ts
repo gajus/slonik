@@ -8,12 +8,21 @@ export const anyFirst: InternalQueryMethod = async (
   clientConfigurationType,
   slonikQuery,
   inheritedQueryId,
+  queryOptions,
 ) => {
   const queryId = inheritedQueryId ?? generateUid();
 
-  const { rows } = await query(log, connection, clientConfigurationType, slonikQuery, queryId, {
-    validationType: "MAYBE_MANY_ROWS_ONE_COLUMN",
-  });
+  const { rows } = await query(
+    log,
+    connection,
+    clientConfigurationType,
+    slonikQuery,
+    queryId,
+    queryOptions,
+    {
+      validationType: "MAYBE_MANY_ROWS_ONE_COLUMN",
+    },
+  );
 
   if (rows.length === 0) {
     return [];

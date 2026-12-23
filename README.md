@@ -26,6 +26,7 @@ Read: [Stop using Knex.js](https://medium.com/@gajus/bf410349856c)
 - [Transaction events](#transaction-events).
 - [Transaction retrying](#transaction-retrying).
 - [Query retrying](#query-retrying).
+- [Query cancellation](#cancelling-a-query).
 - Detailed [logging](#debugging).
 - [Asynchronous stack trace resolution](#capture-stack-trace).
 - [Middlewares](#interceptors).
@@ -111,6 +112,7 @@ Read: [Stop using Knex.js](https://medium.com/@gajus/bf410349856c)
     - [Hoist Zod schemas with `babel-plugin-zod-hoist`](#hoist-zod-schemas-with-babel-plugin-zod-hoist)
     - [Validate SQL queries with `eslint-plugin-slonik`](#validate-sql-queries-with-eslint-plugin-slonik)
   - [Query methods](#query-methods)
+    - [Query options](#query-options)
     - [`any`](#any)
     - [`anyFirst`](#anyfirst)
     - [`exists`](#exists)
@@ -662,7 +664,7 @@ createPool(
  * @property dangerouslyAllowForeignConnections (Deprecated: use foreignConnections: "allow") Allow using connections that are not associated with the transaction. (Default: false)
  * @property driverFactory Overrides the default DriverFactory. (Default: "pg" driver factory)
  * @property foreignConnections What to do when a query that runs while a transaction is open uses a connection that is not associated with the transaction: "reject" throws `UnexpectedForeignConnectionError`, "allow" runs the query outside of the transaction. See [Protecting against unsafe transaction handling](#protecting-against-unsafe-transaction-handling). (Default: "reject")
- * @property gracefulTerminationTimeout Timeout (in milliseconds) that kicks in after a connection with an active query is requested to end. This is the amount of time that is allowed for query to complete before terminating it. (Default: 5000)
+ * @property gracefulTerminationTimeout Timeout (in milliseconds) that kicks in after a connection with an active query is requested to end, or an active query is [cancelled](#cancelling-a-query). This is the amount of time that is allowed for query to complete before terminating it. (Default: 5000)
  * @property idleInTransactionSessionTimeout Timeout (in milliseconds) after which idle clients are closed. Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 60000)
  * @property idleTimeout Timeout (in milliseconds) after which idle clients are closed. The pool keeps `minPoolSize` clients open. Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 5000)
  * @property interceptors An array of [Slonik interceptors](https://github.com/gajus/slonik#interceptors).
@@ -678,7 +680,7 @@ createPool(
  * @property resetConnection Routine that is invoked to reset the connection after it is released. (Default: executes `DISCARD ALL`) See [Resetting connection state](#resetting-connection-state).
  * @property socketTimeout Timeout (in milliseconds) after which the connection is closed if the server does not send any data while a query is in progress, e.g. because a proxy stopped forwarding traffic without closing the connection. The query fails with [`SocketTimeoutError`](#handling-sockettimeouterror). See [Closing stalled connections](#closing-stalled-connections). Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 'DISABLE_TIMEOUT')
  * @property ssl [tls.connect options](https://nodejs.org/api/tls.html#tlsconnectoptions-callback)
- * @property statementTimeout Timeout (in milliseconds) after which database is instructed to abort the query. Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 60000)
+ * @property statementTimeout Timeout (in milliseconds) after which database is instructed to abort the query. Can be overridden [for a query](#query-options). Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 60000)
  * @property tracing Controls whether Slonik creates OpenTelemetry spans. (Default: false)
  * @property transactionRetryLimit Number of times a transaction failing with Transaction Rollback class error is retried. (Default: 5)
  * @property typeParsers An array of [Slonik type parsers](https://github.com/gajus/slonik#type-parsers).
@@ -784,7 +786,15 @@ There are 6 types of configurable timeouts:
 | `socketTimeout`                   | Timeout (in milliseconds) after which the connection is closed ([`SocketTimeoutError`](#handling-sockettimeouterror)) if the server does not send any data while a query is in progress. See [Closing stalled connections](#closing-stalled-connections). Use 'DISABLE_TIMEOUT' constant to disable the timeout. | `DISABLE_TIMEOUT` |
 | `statementTimeout`                | Timeout (in milliseconds) after which database is instructed to abort the query. Use 'DISABLE_TIMEOUT' constant to disable the timeout.                                                                                                                                                                          | 60000             |
 
-Slonik sets aggressive timeouts by default. These timeouts are designed to provide safe interface to the database. These timeouts might not work for all programs. If your program has long running statements, consider adjusting timeouts just for those statements instead of changing the defaults.
+Slonik sets aggressive timeouts by default. These timeouts are designed to provide safe interface to the database. These timeouts might not work for all programs. If your program has long running statements, consider adjusting timeouts just for those statements instead of changing the defaults, e.g.
+
+```ts
+await pool.query(sql.typeAlias("void")`REFRESH MATERIALIZED VIEW report`, {
+  statementTimeout: 600_000,
+});
+```
+
+Read: [Query options](#query-options).
 
 #### Closing stalled connections
 
@@ -800,7 +810,7 @@ const pool = await createPool("postgres://", {
 });
 ```
 
-The timeout measures silence, not duration: it restarts whenever data arrives, so a query that keeps returning rows, or a stream that keeps fetching them, is not closed however long it runs. It does not apply while a connection is idle (in the pool, or held between queries, e.g. while a transaction runs application code), or while a stream waits for its consumer. Set it higher than the longest time a query runs without returning any data, e.g. higher than `statementTimeout`, so that the server cancels long queries first.
+The timeout measures silence, not duration: it restarts whenever data arrives, so a query that keeps returning rows, or a stream that keeps fetching them, is not closed however long it runs. It does not apply while a connection is idle (in the pool, or held between queries, e.g. while a transaction runs application code), or while a stream waits for its consumer. Set it higher than the longest time a query runs without returning any data, e.g. higher than `statementTimeout`, so that the server cancels long queries first. A query that has its own [`statementTimeout`](#query-options) does not require a higher `socketTimeout`: the server has to send data within the sum of the two.
 
 #### Known limitations of using pg-native with Slonik
 
@@ -2587,6 +2597,44 @@ This eliminates repeated allocations without requiring you to manually extract s
 
 ## Query methods
 
+### Query options
+
+Every query method accepts options that apply only to that query:
+
+- `signal` – an [`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) that [cancels the query](#cancelling-a-query).
+- `statementTimeout` – timeout (in milliseconds) after which database is instructed to abort the query. Overrides [`statementTimeout`](#default-timeouts) of the pool. Use `'DISABLE_TIMEOUT'` constant to disable the timeout.
+
+```ts
+const rows = await pool.any(sql.typeAlias("report")`SELECT * FROM generate_report()`, {
+  signal: request.signal,
+  statementTimeout: 600_000,
+});
+```
+
+#### Changing the timeout of a query
+
+Slonik changes the `statement_timeout` setting before the query, and restores it before the next query that uses the same connection. Each takes a round trip to the database. The query does not have to be a part of a transaction, i.e. the option can be used with statements such as `VACUUM` and `CREATE INDEX CONCURRENTLY`.
+
+> [!WARNING]
+> If you connect to the database through a pooler that assigns connections to transactions (e.g. PgBouncer with `pool_mode = transaction`), then use `statementTimeout` only for queries that are a part of a transaction. Otherwise, the query and the setting can end up using different connections, and the timeout can apply to queries of other clients.
+
+#### Cancelling a query
+
+When the signal is aborted, the query fails with [`StatementCancelledError`](#handling-statementcancellederror):
+
+- If the query is waiting for a connection, or for another query of the same connection, then it is never sent to the database.
+- If the query is already running, then Slonik asks the server to cancel it. The query may still complete before the server receives the request, in which case its result is returned. If the server does not respond within `gracefulTerminationTimeout`, then Slonik closes the connection.
+
+This makes it possible to stop queries whose result is no longer needed (e.g. because the user closed the page), and to limit the total time that a query takes. `statementTimeout` does not include the time that the query waits for a connection. `AbortSignal.timeout()` does, e.g.
+
+```ts
+await pool.any(sql.typeAlias("product")`SELECT * FROM search_products(${term})`, {
+  signal: AbortSignal.any([request.signal, AbortSignal.timeout(5_000)]),
+});
+```
+
+Cancelling a query that is a part of a transaction fails the transaction, like any other error. Run the query in a [nested transaction](#transaction-nesting) to continue the transaction without it.
+
 ### <code>any</code>
 
 Returns result rows.
@@ -2833,6 +2881,22 @@ await connection.stream(sql.typeAlias("foo")`SELECT foo`, async (stream) => {
 ```
 
 If the function passed to `stream` returns a promise (e.g. it is an `async` function), `stream` waits for the promise. If the stream fails (e.g. because an interceptor fails to transform a row), `stream` rejects with the error.
+
+[Query options](#query-options) are the third argument. `statementTimeout` includes the time that it takes to process the rows, i.e. processing a lot of rows can require a longer timeout even if the query is fast, e.g.
+
+```ts
+await connection.stream(
+  sql.typeAlias("foo")`SELECT foo`,
+  async (stream) => {
+    for await (const row of stream) {
+      await processRow(row);
+    }
+  },
+  {
+    statementTimeout: "DISABLE_TIMEOUT",
+  },
+);
+```
 
 ### <code>transaction</code>
 
@@ -3278,7 +3342,7 @@ try {
 
 ### Handling <code>StatementCancelledError</code>
 
-`StatementCancelledError` is thrown when a query is cancelled by the user (i.e. [`pg_cancel_backend`](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-SIGNAL)) or in case of a timeout.
+`StatementCancelledError` is thrown when a query is cancelled using its [`signal`](#cancelling-a-query), when it is cancelled by the user (i.e. [`pg_cancel_backend`](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-SIGNAL)) or in case of a timeout.
 
 It should be safe to use the same connection if `StatementCancelledError` is handled, e.g.
 

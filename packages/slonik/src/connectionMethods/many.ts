@@ -12,12 +12,21 @@ export const many: InternalQueryMethod = async (
   clientConfiguration,
   slonikQuery,
   inheritedQueryId,
+  queryOptions,
 ) => {
   const queryId = inheritedQueryId ?? generateUid();
 
-  const { rows } = await query(log, connection, clientConfiguration, slonikQuery, queryId, {
-    validationType: "MANY_ROWS",
-  });
+  const { rows } = await query(
+    log,
+    connection,
+    clientConfiguration,
+    slonikQuery,
+    queryId,
+    queryOptions,
+    {
+      validationType: "MANY_ROWS",
+    },
+  );
 
   return rows;
 };

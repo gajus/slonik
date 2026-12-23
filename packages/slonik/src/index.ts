@@ -33,6 +33,7 @@ export type {
   Query,
   QueryContext,
   QueryFunction,
+  QueryOptions,
   QueryResult,
   QueryResultRow,
   QueryResultRowColumn,

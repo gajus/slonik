@@ -12,6 +12,7 @@ export {
   type DriverQueryOptions,
   type DriverQueryResult,
   type DriverStream,
+  type DriverStreamOptions,
   type DriverStreamResult,
   type DriverTypeParser,
 } from "./factories/createDriverFactory.js";

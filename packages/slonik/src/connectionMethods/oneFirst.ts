@@ -14,12 +14,21 @@ export const oneFirst: InternalQueryMethod = async (
   clientConfiguration,
   slonikQuery,
   inheritedQueryId,
+  queryOptions,
 ) => {
   const queryId = inheritedQueryId ?? generateUid();
 
-  const { rows } = await query(log, connection, clientConfiguration, slonikQuery, queryId, {
-    validationType: "ONE_COLUMN",
-  });
+  const { rows } = await query(
+    log,
+    connection,
+    clientConfiguration,
+    slonikQuery,
+    queryId,
+    queryOptions,
+    {
+      validationType: "ONE_COLUMN",
+    },
+  );
 
   return rows[0][Object.keys(rows[0])[0]];
 };

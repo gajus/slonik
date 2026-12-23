@@ -194,6 +194,42 @@ test("retries an implicit query with its type parsers", async (t) => {
   t.is(executionRoutineStub.secondCall.args[4].typeParsers, typeParsers);
 });
 
+test("retries an implicit query with its options", async (t) => {
+  const executionRoutineStub = sinon.stub();
+
+  executionRoutineStub.onFirstCall().rejects(createErrorWithCode("40P01")).onSecondCall().resolves({
+    command: "SELECT",
+    fields: [],
+    notices: [],
+    rowCount: 0,
+    rows: [],
+  });
+
+  const queryOptions = {
+    signal: new AbortController().signal,
+    statementTimeout: 5_000,
+  };
+
+  await executeQuery(
+    t.context.logger,
+    t.context.connection,
+    createClientConfiguration(),
+    {
+      sql: "SELECT 1 AS foo",
+      values: [],
+    } as unknown as QuerySqlToken,
+    "foo",
+    executionRoutineStub,
+    false,
+    undefined,
+    queryOptions,
+  );
+
+  t.is(executionRoutineStub.callCount, 2);
+  t.is(executionRoutineStub.firstCall.args[5], queryOptions);
+  t.is(executionRoutineStub.secondCall.args[5], queryOptions);
+});
+
 test("returns the thrown transaction error if the retry limit is reached", async (t) => {
   const executionRoutineStub = sinon.stub();
 

@@ -37,7 +37,7 @@ export type DriverClient = {
   stream: (
     query: string,
     values?: unknown[],
-    streamOptions?: Pick<DriverQueryOptions, "typeParsers">,
+    streamOptions?: DriverStreamOptions,
   ) => DriverStream<DriverStreamResult>;
 };
 
@@ -118,11 +118,17 @@ export type DriverNotice = {
  * Options for query execution.
  * @property name - Optional name for the prepared statement. When provided,
  *   PostgreSQL will create a named prepared statement that can be reused.
+ * @property signal - Optional signal that cancels the query when it is aborted.
+ *   The query must then fail with `StatementCancelledError`, unless it has already completed.
+ * @property statementTimeout - Optional timeout that applies to this query only.
+ *   It takes precedence over `statementTimeout` of the driver configuration.
  * @property typeParsers - Optional type parsers that apply to this query only.
  *   For the types they name, they take precedence over the pool's type parsers.
  */
 export type DriverQueryOptions = {
   readonly name?: string;
+  readonly signal?: AbortSignal;
+  readonly statementTimeout?: "DISABLE_TIMEOUT" | number;
   readonly typeParsers?: readonly DriverTypeParser[];
 };
 
@@ -141,6 +147,8 @@ export interface DriverStream<T> extends Omit<Readable, "on" | typeof Symbol.asy
   on: ((event: "data", listener: (chunk: StreamDataEvent<T>) => void) => this) &
     ((event: string | symbol, listener: (...args: any[]) => void) => this);
 }
+
+export type DriverStreamOptions = Omit<DriverQueryOptions, "name">;
 
 export type DriverStreamResult = {
   readonly fields: DriverField[];
@@ -180,7 +188,7 @@ type InternalPoolClient = {
   stream: (
     query: string,
     values?: unknown[],
-    streamOptions?: Pick<DriverQueryOptions, "typeParsers">,
+    streamOptions?: DriverStreamOptions,
   ) => DriverStream<DriverStreamResult>;
 };
 

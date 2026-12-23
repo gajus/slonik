@@ -35,51 +35,128 @@ class BoundPoolConnection {
     return getPoolClientState(this.connection).connectionId;
   }
 
-  any(slonikSql) {
-    return any(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+  any(slonikSql, options) {
+    return any(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  anyFirst(slonikSql) {
-    return anyFirst(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+  anyFirst(slonikSql, options) {
+    return anyFirst(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  exists(slonikSql) {
-    return exists(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+  exists(slonikSql, options) {
+    return exists(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  many(slonikSql) {
-    return many(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+  many(slonikSql, options) {
+    return many(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  manyFirst(slonikSql) {
-    return manyFirst(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+  manyFirst(slonikSql, options) {
+    return manyFirst(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  maybeOne(slonikSql) {
-    return maybeOne(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+  maybeOne(slonikSql, options) {
+    return maybeOne(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  maybeOneFirst(slonikSql) {
-    return maybeOneFirst(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+  maybeOneFirst(slonikSql, options) {
+    return maybeOneFirst(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  one(slonikSql) {
-    return one(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+  one(slonikSql, options) {
+    return one(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  oneFirst(slonikSql) {
-    return oneFirst(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+  oneFirst(slonikSql, options) {
+    return oneFirst(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  query(slonikSql) {
-    return queryMethod(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+  query(slonikSql, options) {
+    return queryMethod(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  record(slonikSql) {
-    return record(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+  record(slonikSql, options) {
+    return record(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  stream(slonikSql, streamHandler) {
+  stream(slonikSql, streamHandler, options) {
     return stream(
       this.parentLog,
       this.connection,
@@ -87,6 +164,7 @@ class BoundPoolConnection {
       slonikSql,
       streamHandler,
       undefined,
+      options,
     );
   }
 

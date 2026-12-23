@@ -59,62 +59,139 @@ class BoundTransactionConnection {
     }
   }
 
-  any(slonikSql) {
+  any(slonikSql, options) {
     this.assertTransactionDepth();
-    return any(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+    return any(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  anyFirst(slonikSql) {
+  anyFirst(slonikSql, options) {
     this.assertTransactionDepth();
-    return anyFirst(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+    return anyFirst(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  exists(slonikSql) {
+  exists(slonikSql, options) {
     this.assertTransactionDepth();
-    return exists(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+    return exists(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  many(slonikSql) {
+  many(slonikSql, options) {
     this.assertTransactionDepth();
-    return many(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+    return many(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  manyFirst(slonikSql) {
+  manyFirst(slonikSql, options) {
     this.assertTransactionDepth();
-    return manyFirst(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+    return manyFirst(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  maybeOne(slonikSql) {
+  maybeOne(slonikSql, options) {
     this.assertTransactionDepth();
-    return maybeOne(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+    return maybeOne(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  maybeOneFirst(slonikSql) {
+  maybeOneFirst(slonikSql, options) {
     this.assertTransactionDepth();
-    return maybeOneFirst(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+    return maybeOneFirst(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  one(slonikSql) {
+  one(slonikSql, options) {
     this.assertTransactionDepth();
-    return one(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+    return one(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  oneFirst(slonikSql) {
+  oneFirst(slonikSql, options) {
     this.assertTransactionDepth();
-    return oneFirst(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+    return oneFirst(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  query(slonikSql) {
+  query(slonikSql, options) {
     this.assertTransactionDepth();
-    return queryMethod(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+    return queryMethod(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  record(slonikSql) {
+  record(slonikSql, options) {
     this.assertTransactionDepth();
-    return record(this.parentLog, this.connection, this.clientConfiguration, slonikSql);
+    return record(
+      this.parentLog,
+      this.connection,
+      this.clientConfiguration,
+      slonikSql,
+      undefined,
+      options,
+    );
   }
 
-  stream(slonikSql, streamHandler) {
+  stream(slonikSql, streamHandler, options) {
     this.assertTransactionDepth();
     return stream(
       this.parentLog,
@@ -122,6 +199,8 @@ class BoundTransactionConnection {
       this.clientConfiguration,
       slonikSql,
       streamHandler,
+      undefined,
+      options,
     );
   }
 

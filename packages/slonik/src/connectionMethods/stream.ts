@@ -10,7 +10,7 @@ import type {
   StreamHandler,
 } from "../types.js";
 import type { DriverStreamResult } from "@slonik/driver";
-import { SlonikError } from "@slonik/errors";
+import { SlonikError, StatementCancelledError } from "@slonik/errors";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
@@ -84,11 +84,15 @@ const createExecutionRoutine = <T>(
   clientConfiguration: ClientConfiguration,
   onStream: StreamHandler<T>,
 ): ExecutionRoutine => {
-  return async (connection, sql, values, executionContext, actualQuery) => {
+  return async (connection, sql, values, executionContext, actualQuery, queryOptions) => {
+    const signal = queryOptions?.signal;
+
     const queryStream = connection.stream(
       sql,
       values as unknown[],
-      actualQuery.typeParsers ? { typeParsers: actualQuery.typeParsers } : undefined,
+      actualQuery.typeParsers || queryOptions
+        ? { ...queryOptions, typeParsers: actualQuery.typeParsers }
+        : undefined,
     );
 
     const transformStream = createTransformStream(
@@ -113,6 +117,15 @@ const createExecutionRoutine = <T>(
       transformStream.once("end", resolve);
       transformStream.once("finish", resolve);
     });
+
+    // The driver cancels the query. The rows that it has already returned can still be waiting for the handler.
+    const onAbort = () => {
+      if (!transformStream.destroyed) {
+        transformStream.destroy(new StatementCancelledError(signal?.reason));
+      }
+    };
+
+    signal?.addEventListener("abort", onAbort);
 
     // The handler can be an async function (e.g. one that consumes the stream using `for await`),
     // which rejects when the stream fails. Waiting for it reports that rejection through
@@ -140,6 +153,8 @@ const createExecutionRoutine = <T>(
       }
 
       throw error;
+    } finally {
+      signal?.removeEventListener("abort", onAbort);
     }
 
     return {
@@ -156,6 +171,7 @@ export const stream: InternalStreamFunction = async (
   slonikSql,
   onStream,
   uid,
+  queryOptions,
 ) => {
   try {
     const result = await executeQuery(
@@ -166,6 +182,8 @@ export const stream: InternalStreamFunction = async (
       uid,
       createExecutionRoutine(clientConfiguration, onStream),
       true,
+      undefined,
+      queryOptions,
     );
 
     if (result.type === "QueryResult") {

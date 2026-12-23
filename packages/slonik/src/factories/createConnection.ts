@@ -13,7 +13,12 @@ import type {
 } from "../types.js";
 import type { ConnectionPool, ConnectionPoolClient } from "./createConnectionPool.js";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
-import { DataIntegrityError, SchemaValidationError, UnexpectedStateError } from "@slonik/errors";
+import {
+  DataIntegrityError,
+  SchemaValidationError,
+  StatementCancelledError,
+  UnexpectedStateError,
+} from "@slonik/errors";
 import type { QuerySqlToken } from "@slonik/sql-tag";
 
 const tracer = trace.getTracer("slonik.interceptors");
@@ -100,6 +105,7 @@ const createConnectionInternal = async (
   connectionHandler: ConnectionHandlerType,
   poolHandler: PoolHandlerType,
   query: null | QuerySqlToken,
+  signal?: AbortSignal,
 ) => {
   const { state } = pool.state();
 
@@ -164,6 +170,7 @@ const createConnectionInternal = async (
     pool,
     clientConfiguration.connectionRetryLimit,
     clientConfiguration.tracing,
+    signal,
   );
 
   const { connectionId } = getPoolClientState(connection);
@@ -231,12 +238,15 @@ const createConnectionInternal = async (
         clientConfiguration,
       );
     } catch (error) {
-      // These errors describe the result of a query (e.g. a row that failed validation), i.e. the
-      // connection is healthy (the cursor of a failed stream is closed by the driver). A routine
-      // passed to `connect()` can leave the connection in any state, though.
+      // These errors describe the result of a query (e.g. a row that failed validation), or a query
+      // that was cancelled using its signal, i.e. the connection is healthy (the cursor of a failed
+      // stream is closed by the driver). A routine passed to `connect()` can leave the connection in
+      // any state, though.
       if (
         connectionType !== "EXPLICIT" &&
-        (error instanceof DataIntegrityError || error instanceof SchemaValidationError)
+        (error instanceof DataIntegrityError ||
+          error instanceof SchemaValidationError ||
+          (signal?.aborted && error instanceof StatementCancelledError))
       ) {
         releaseConnection().catch(() => {});
       } else {
@@ -260,6 +270,7 @@ export const createConnection = async (
   connectionHandler: ConnectionHandlerType,
   poolHandler: PoolHandlerType,
   query: null | QuerySqlToken = null,
+  signal?: AbortSignal,
 ) => {
   try {
     return await createConnectionInternal(
@@ -270,6 +281,7 @@ export const createConnection = async (
       connectionHandler,
       poolHandler,
       query,
+      signal,
     );
   } catch (error) {
     // Errors that prevented the query from running, e.g. a failure to connect to the database.

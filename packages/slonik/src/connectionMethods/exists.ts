@@ -10,6 +10,7 @@ export const exists: InternalQueryMethod<Promise<boolean>> = async (
   clientConfiguration,
   slonikQuery,
   inheritedQueryId,
+  queryOptions,
 ) => {
   const queryId = inheritedQueryId ?? generateUid();
 
@@ -22,6 +23,7 @@ export const exists: InternalQueryMethod<Promise<boolean>> = async (
       values: slonikQuery.values,
     } as QuerySqlToken,
     queryId,
+    queryOptions,
     {
       validationType: "ONE_ROW",
     },

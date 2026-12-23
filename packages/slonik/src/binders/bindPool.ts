@@ -16,34 +16,36 @@ export const bindPool = (
   clientConfiguration: ClientConfiguration,
 ): DatabasePool => {
   const boundPool = {
-    any: (query) => {
+    any: (query, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.any(query);
+          return boundConnection.any(query, options);
         },
         (newPool) => {
-          return newPool.any(query);
+          return newPool.any(query, options);
         },
         query,
+        options?.signal,
       );
     },
-    anyFirst: (query) => {
+    anyFirst: (query, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.anyFirst(query);
+          return boundConnection.anyFirst(query, options);
         },
         (newPool) => {
-          return newPool.anyFirst(query);
+          return newPool.anyFirst(query, options);
         },
         query,
+        options?.signal,
       );
     },
     configuration: clientConfiguration,
@@ -64,157 +66,167 @@ export const bindPool = (
     end: async () => {
       await pool.end();
     },
-    exists: (query) => {
+    exists: (query, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.exists(query);
+          return boundConnection.exists(query, options);
         },
         (newPool) => {
-          return newPool.exists(query);
+          return newPool.exists(query, options);
         },
         query,
+        options?.signal,
       );
     },
-    many: (query) => {
+    many: (query, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.many(query);
+          return boundConnection.many(query, options);
         },
         (newPool) => {
-          return newPool.many(query);
+          return newPool.many(query, options);
         },
         query,
+        options?.signal,
       );
     },
-    manyFirst: (query) => {
+    manyFirst: (query, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.manyFirst(query);
+          return boundConnection.manyFirst(query, options);
         },
         (newPool) => {
-          return newPool.manyFirst(query);
+          return newPool.manyFirst(query, options);
         },
         query,
+        options?.signal,
       );
     },
-    maybeOne: (query) => {
+    maybeOne: (query, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.maybeOne(query);
+          return boundConnection.maybeOne(query, options);
         },
         (newPool) => {
-          return newPool.maybeOne(query);
+          return newPool.maybeOne(query, options);
         },
         query,
+        options?.signal,
       );
     },
-    maybeOneFirst: (query) => {
+    maybeOneFirst: (query, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.maybeOneFirst(query);
+          return boundConnection.maybeOneFirst(query, options);
         },
         (newPool) => {
-          return newPool.maybeOneFirst(query);
+          return newPool.maybeOneFirst(query, options);
         },
         query,
+        options?.signal,
       );
     },
-    one: (query) => {
+    one: (query, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.one(query);
+          return boundConnection.one(query, options);
         },
         (newPool) => {
-          return newPool.one(query);
+          return newPool.one(query, options);
         },
         query,
+        options?.signal,
       );
     },
-    oneFirst: (query) => {
+    oneFirst: (query, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.oneFirst(query);
+          return boundConnection.oneFirst(query, options);
         },
         (newPool) => {
-          return newPool.oneFirst(query);
+          return newPool.oneFirst(query, options);
         },
         query,
+        options?.signal,
       );
     },
-    query: (query) => {
+    query: (query, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.query(query);
+          return boundConnection.query(query, options);
         },
         (newPool) => {
-          return newPool.query(query);
+          return newPool.query(query, options);
         },
         query,
+        options?.signal,
       );
     },
-    record: (query) => {
+    record: (query, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.record(query);
+          return boundConnection.record(query, options);
         },
         (newPool) => {
-          return newPool.record(query);
+          return newPool.record(query, options);
         },
         query,
+        options?.signal,
       );
     },
     state: () => {
       return pool.state();
     },
-    stream: (streamQuery, streamHandler) => {
+    stream: (streamQuery, streamHandler, options) => {
       return createConnection(
         parentLog,
         pool,
         clientConfiguration,
         "IMPLICIT_QUERY",
         (connectionLog, connection, boundConnection) => {
-          return boundConnection.stream(streamQuery, streamHandler);
+          return boundConnection.stream(streamQuery, streamHandler, options);
         },
         (newPool) => {
-          return newPool.stream(streamQuery, streamHandler);
+          return newPool.stream(streamQuery, streamHandler, options);
         },
         streamQuery,
+        options?.signal,
       );
     },
     transaction: (transactionHandler, options) => {

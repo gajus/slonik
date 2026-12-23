@@ -78,6 +78,10 @@ test("QueueTimeoutError is a ConnectionError", (t) => {
   t.true(error instanceof SlonikError);
 });
 
+test("StatementCancelledError has the code of a cancelled query even if its cause does not", (t) => {
+  t.is(new StatementCancelledError(new Error("The client disconnected.")).code, "57014");
+});
+
 test("StatementTimeoutError is a StatementCancelledError", (t) => {
   const cause = new Error("canceling statement due to statement timeout");
   const error = new StatementTimeoutError(cause);

@@ -12,12 +12,21 @@ export const record: InternalQueryMethod = async (
   clientConfiguration,
   slonikQuery,
   inheritedQueryId,
+  queryOptions,
 ) => {
   const queryId = inheritedQueryId ?? generateUid();
 
-  const { rows } = await query(log, connection, clientConfiguration, slonikQuery, queryId, {
-    validationType: "MAYBE_MANY_ROWS_KEY_VALUE_COLUMNS",
-  });
+  const { rows } = await query(
+    log,
+    connection,
+    clientConfiguration,
+    slonikQuery,
+    queryId,
+    queryOptions,
+    {
+      validationType: "MAYBE_MANY_ROWS_KEY_VALUE_COLUMNS",
+    },
+  );
 
   // Build the record without allocating an entry tuple per row (as
   // Object.fromEntries would). The "__proto__" key is assigned via

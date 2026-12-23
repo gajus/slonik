@@ -49,7 +49,7 @@ export type ClientConfiguration = {
    */
   readonly foreignConnections: "allow" | "reject";
   /**
-   * Timeout (in milliseconds) that kicks in after a connection with an active query is requested to end. This is the amount of time that is allowed for query to complete before terminating it. (Default: 5000)
+   * Timeout (in milliseconds) that kicks in after a connection with an active query is requested to end, or an active query is cancelled. This is the amount of time that is allowed for query to complete before terminating it. (Default: 5000)
    */
   readonly gracefulTerminationTimeout: number;
   /**
@@ -301,6 +301,7 @@ export type InternalQueryMethod<R = any> = (
   clientConfiguration: ClientConfiguration,
   slonikSql: QuerySqlToken,
   uid?: QueryId,
+  queryOptions?: QueryOptions,
   integrityValidation?: IntegrityValidation,
 ) => R;
 
@@ -311,6 +312,7 @@ export type InternalStreamFunction = <T>(
   slonikSql: QuerySqlToken,
   streamHandler: StreamHandler<T>,
   uid?: QueryId,
+  queryOptions?: QueryOptions,
 ) => Promise<StreamResult>;
 
 export type InternalTransactionFunction = <T>(
@@ -377,9 +379,25 @@ export type QueryContext = {
 
 export type QueryFunction = <T extends StandardSchemaV1>(
   sql: QuerySqlToken<T>,
+  options?: QueryOptions,
 ) => Promise<QueryResult<StandardSchemaV1.InferOutput<T>>>;
 
 export type QueryId = string;
+
+/**
+ * Options that apply to a single query.
+ */
+export type QueryOptions = {
+  /**
+   * Cancels the query when the signal is aborted. The query then fails with `StatementCancelledError`, unless it has
+   * already completed.
+   */
+  readonly signal?: AbortSignal;
+  /**
+   * Timeout (in milliseconds) after which database is instructed to abort the query. Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: `statementTimeout` of the client configuration)
+   */
+  readonly statementTimeout?: "DISABLE_TIMEOUT" | number;
+};
 
 export type QueryResult<T> = {
   /**
@@ -479,34 +497,46 @@ type InferColumnValue<T extends StandardSchemaV1> =
 
 type QueryAnyFirstFunction = <T extends StandardSchemaV1>(
   sql: QuerySqlToken<T>,
+  options?: QueryOptions,
 ) => Promise<ReadonlyArray<InferColumnValue<T>>>;
 type QueryAnyFunction = <T extends StandardSchemaV1>(
   sql: QuerySqlToken<T>,
+  options?: QueryOptions,
 ) => Promise<ReadonlyArray<StandardSchemaV1.InferOutput<T>>>;
-type QueryExistsFunction = <T extends StandardSchemaV1>(sql: QuerySqlToken<T>) => Promise<boolean>;
+type QueryExistsFunction = <T extends StandardSchemaV1>(
+  sql: QuerySqlToken<T>,
+  options?: QueryOptions,
+) => Promise<boolean>;
 type QueryManyFirstFunction = <T extends StandardSchemaV1>(
   sql: QuerySqlToken<T>,
+  options?: QueryOptions,
 ) => Promise<ReadonlyArray<InferColumnValue<T>>>;
 type QueryManyFunction = <T extends StandardSchemaV1>(
   sql: QuerySqlToken<T>,
+  options?: QueryOptions,
 ) => Promise<ReadonlyArray<StandardSchemaV1.InferOutput<T>>>;
 type QueryMaybeOneFirstFunction = <T extends StandardSchemaV1>(
   sql: QuerySqlToken<T>,
+  options?: QueryOptions,
 ) => Promise<InferColumnValue<T> | null>;
 type QueryMaybeOneFunction = <T extends StandardSchemaV1>(
   sql: QuerySqlToken<T>,
+  options?: QueryOptions,
 ) => Promise<null | StandardSchemaV1.InferOutput<T>>;
 type QueryOneFirstFunction = <T extends StandardSchemaV1>(
   sql: QuerySqlToken<T>,
+  options?: QueryOptions,
 ) => Promise<InferColumnValue<T>>;
 type QueryOneFunction = <T extends StandardSchemaV1>(
   sql: QuerySqlToken<T>,
+  options?: QueryOptions,
 ) => Promise<StandardSchemaV1.InferOutput<T>>;
 
 type QueryRecordFunction = <
   T extends StandardSchemaV1<unknown, { key: PropertyKey; value: unknown }>,
 >(
   sql: QuerySqlToken<T>,
+  options?: QueryOptions,
 ) => Promise<
   Readonly<Record<StandardSchemaV1.InferOutput<T>["key"], StandardSchemaV1.InferOutput<T>["value"]>>
 >;
@@ -514,6 +544,7 @@ type QueryRecordFunction = <
 type StreamFunction = <T extends StandardSchemaV1>(
   sql: QuerySqlToken<T>,
   streamHandler: StreamHandler<StandardSchemaV1.InferOutput<T>>,
+  options?: QueryOptions,
 ) => Promise<StreamResult>;
 
 type TransactionFunction<T> = (connection: DatabaseTransactionConnection) => Promise<T>;

@@ -1,5 +1,10 @@
 /* eslint-disable canonical/id-match */
 
+import { throwIfCancelled } from "../routines/throwIfCancelled.js";
+import { waitUntilReadyForQuery } from "../routines/waitUntilReadyForQuery.js";
+import { createSocketTimeout } from "./createSocketTimeout.js";
+import type { SocketTimeout } from "./createSocketTimeout.js";
+import { createStatementQueue } from "./createStatementQueue.js";
 import { createDriverFactory } from "@slonik/driver";
 import type { DriverConfiguration, DriverFactory, DriverTypeParser } from "@slonik/driver";
 import {
@@ -24,7 +29,6 @@ import {
 import type { PrimitiveValueExpression } from "@slonik/sql-tag";
 import type { Field, Query } from "@slonik/types";
 import { parseDsn } from "@slonik/utilities";
-import type { Socket } from "node:net";
 import { Transform } from "node:stream";
 import { Client, DatabaseError as NativeDatabaseError } from "pg";
 import type {
@@ -189,78 +193,23 @@ const queryPoolPostgresTypes = async (
   }
 };
 
-type SocketTimeout = {
-  /**
-   * Starts waiting for the server. Returns a function that stops waiting; calling it more than once has no effect.
-   */
-  wait: () => () => void;
-};
-
-/**
- * Closes the connection if the server does not send any data within `socketTimeout` milliseconds while the client
- * waits for it, e.g. because a proxy stopped forwarding traffic without closing the connection. The client waits for
- * the server while a query is in progress, and while a stream fetches rows. It does not wait while the connection is
- * idle (in the pool, or held between queries), or while a stream waits for its consumer.
- */
-const createSocketTimeout = (client: Client, socketTimeout: number): SocketTimeout => {
-  let waitCount = 0;
-
-  // The socket is replaced when the connection is upgraded to TLS, so it is looked up once the client is connected.
-  let socket: null | Socket = null;
-
-  const onTimeout = () => {
-    socket?.destroy(
-      new SocketTimeoutError(
-        `The server did not send any data within socketTimeout (${socketTimeout} ms) while a query was in progress.`,
-      ),
-    );
-  };
-
-  return {
-    wait: () => {
-      if (!socket) {
-        socket = client.connection.stream as Socket;
-        socket.on("timeout", onTimeout);
-      }
-
-      waitCount++;
-
-      if (waitCount === 1) {
-        // The timer restarts whenever the socket receives (or sends) data.
-        socket.setTimeout(socketTimeout);
-      }
-
-      let isWaiting = true;
-
-      return () => {
-        if (!isWaiting) {
-          return;
-        }
-
-        isWaiting = false;
-        waitCount--;
-
-        if (waitCount === 0) {
-          socket?.setTimeout(0);
-        }
-      };
-    },
-  };
-};
-
 type CursorReadCallback = (error: Error | null, ...rows: unknown[]) => void;
 
 /**
  * Makes a stream wait for the server only while it fetches rows, and not while it waits for its consumer.
  */
-const waitWhileFetchingRows = (queryStream: QueryStream, socketTimeout: SocketTimeout) => {
+const waitWhileFetchingRows = (
+  queryStream: QueryStream,
+  socketTimeout: SocketTimeout,
+  statementTimeout?: "DISABLE_TIMEOUT" | number,
+) => {
   const cursor: { read: (rowCount: number, callback: CursorReadCallback) => void } =
     queryStream.cursor;
 
   const read = cursor.read.bind(cursor);
 
   cursor.read = (rowCount, callback) => {
-    const stopWaiting = socketTimeout.wait();
+    const stopWaiting = socketTimeout.wait(statementTimeout);
 
     // The callback is not called if the stream is destroyed while it fetches rows.
     queryStream.once("close", stopWaiting);
@@ -298,10 +247,14 @@ const forgetDeallocatedStatements = (client: Client) => {
 const connectionErrors = new WeakSet<Error>();
 
 const mapError = (error: Error, query: null | Query): Error => {
+  // The driver closes the connection using these errors. The same error rejects the query and is emitted by the client,
+  // and `pg` replaces the stack trace of the error that rejects a query. A separate error for each keeps both of them.
   if (error instanceof SocketTimeoutError) {
-    // The same error rejects the query and is emitted by the client, and `pg` replaces the stack trace of the error that
-    // rejects a query. A separate error for each keeps the stack traces of both.
     return new SocketTimeoutError(error.message);
+  }
+
+  if (error instanceof StatementCancelledError) {
+    return new StatementCancelledError(error.cause as Error, error.message);
   }
 
   if (error.message.toLowerCase().includes("connection terminated unexpectedly")) {
@@ -444,7 +397,7 @@ export const createPgDriverFactory = (): DriverFactory => {
       };
     };
 
-    const { socketTimeout } = driverConfiguration;
+    const { gracefulTerminationTimeout = 5_000, socketTimeout } = driverConfiguration;
 
     return {
       createPoolClient: async ({ clientEventEmitter }) => {
@@ -461,6 +414,11 @@ export const createPgDriverFactory = (): DriverFactory => {
 
         const clientSocketTimeout =
           typeof socketTimeout === "number" ? createSocketTimeout(client, socketTimeout) : null;
+
+        const statementQueue = createStatementQueue(client, {
+          gracefulTerminationTimeout,
+          socketTimeout: clientSocketTimeout,
+        });
 
         // The queries that did not complete yet, in the order in which the client runs them.
         const pendingQueries = new Set<Query>();
@@ -509,33 +467,52 @@ export const createPgDriverFactory = (): DriverFactory => {
               values: values as readonly PrimitiveValueExpression[],
             };
 
-            pendingQueries.add(query);
+            const { name, signal, statementTimeout, typeParsers } = queryOptions ?? {};
 
-            const stopWaiting = clientSocketTimeout?.wait();
+            const runStatement = async () => {
+              const stopWaiting = clientSocketTimeout?.wait(statementTimeout);
+
+              try {
+                // Use query config object when statement name or per-query type parsers are provided
+                // to enable PostgreSQL named prepared statements and per-query type parsing
+                if (name || typeParsers?.length) {
+                  const types = typeParsers?.length
+                    ? await createQueryTypes(client, typeParsers)
+                    : undefined;
+
+                  // The signal can be aborted while the types are looked up.
+                  throwIfCancelled(signal);
+
+                  return await client.query({
+                    name,
+                    text: sql,
+                    types,
+                    values: values as unknown[],
+                  });
+                }
+
+                return await client.query(sql, values as unknown[]);
+              } finally {
+                stopWaiting?.();
+              }
+            };
+
+            pendingQueries.add(query);
 
             let result;
 
             try {
-              // Use query config object when statement name or per-query type parsers are provided
-              // to enable PostgreSQL named prepared statements and per-query type parsing
-              if (queryOptions?.name || queryOptions?.typeParsers?.length) {
-                result = await client.query({
-                  name: queryOptions.name,
-                  text: sql,
-                  types: queryOptions.typeParsers?.length
-                    ? await createQueryTypes(client, queryOptions.typeParsers)
-                    : undefined,
-                  values: values as unknown[],
-                });
-              } else {
-                result = await client.query(sql, values as unknown[]);
-              }
+              result =
+                signal ||
+                statementTimeout !== undefined ||
+                typeParsers?.length ||
+                !statementQueue.isIdle()
+                  ? await statementQueue.run({ signal, statementTimeout }, runStatement)
+                  : await runStatement();
             } catch (error) {
               throw wrapError(error, query);
             } finally {
               pendingQueries.delete(query);
-
-              stopWaiting?.();
             }
 
             if (Array.isArray(result)) {
@@ -559,6 +536,8 @@ export const createPgDriverFactory = (): DriverFactory => {
               sql,
               values: values as readonly PrimitiveValueExpression[],
             };
+
+            const { signal, statementTimeout, typeParsers } = streamOptions ?? {};
 
             let fields: readonly Field[] = [];
 
@@ -598,11 +577,29 @@ export const createPgDriverFactory = (): DriverFactory => {
               pendingQueries.delete(query);
             });
 
+            if (signal) {
+              const onAbort = () => {
+                transform.destroy(wrapError(new StatementCancelledError(signal.reason), query));
+              };
+
+              if (signal.aborted) {
+                onAbort();
+
+                return transform;
+              }
+
+              signal.addEventListener("abort", onAbort);
+
+              transform.once("close", () => {
+                signal.removeEventListener("abort", onAbort);
+              });
+            }
+
             const startStream = (types?: CustomTypesConfig) => {
               const queryStream = new QueryStream(sql, values as unknown[], { types });
 
               if (clientSocketTimeout) {
-                waitWhileFetchingRows(queryStream, clientSocketTimeout);
+                waitWhileFetchingRows(queryStream, clientSocketTimeout, statementTimeout);
               }
 
               const stream = client.query(queryStream);
@@ -629,26 +626,27 @@ export const createPgDriverFactory = (): DriverFactory => {
               });
             };
 
-            const typeParsers = streamOptions?.typeParsers;
+            const runStream = async () => {
+              // Resolving per-query type parsers may require a lookup query.
+              const types = typeParsers?.length
+                ? await createQueryTypes(client, typeParsers)
+                : undefined;
 
-            if (typeParsers?.length) {
-              // Resolving per-query type parsers may require a lookup query,
-              // so the stream starts once they are resolved.
-              // eslint-disable-next-line promise/prefer-await-to-then
-              createQueryTypes(client, typeParsers).then(
-                (types) => {
-                  // The consumer may have destroyed the stream in the meantime.
-                  if (!transform.destroyed) {
-                    startStream(types);
-                  }
-                },
-                (error) => {
-                  transform.destroy(wrapError(error, query));
-                },
-              );
-            } else {
-              startStream();
-            }
+              // The consumer may have destroyed the stream in the meantime.
+              if (transform.destroyed) {
+                return;
+              }
+
+              startStream(types);
+
+              // The server is ready for the next statement once the cursor is closed.
+              await waitUntilReadyForQuery(client);
+            };
+
+            // eslint-disable-next-line promise/prefer-await-to-then
+            statementQueue.run({ signal, statementTimeout }, runStream).catch((error) => {
+              transform.destroy(wrapError(error, query));
+            });
 
             return transform;
           },

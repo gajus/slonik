@@ -1,7 +1,7 @@
 import type { ConnectionPool } from "../factories/createConnectionPool.js";
 import { Logger } from "../Logger.js";
 import { establishConnection } from "./establishConnection.js";
-import { QueueTimeoutError } from "@slonik/errors";
+import { QueueTimeoutError, StatementCancelledError } from "@slonik/errors";
 import test from "ava";
 import * as sinon from "sinon";
 
@@ -52,4 +52,22 @@ test("does not retry when no connection became available within queueTimeout", a
 
   t.is(error?.cause, queueTimeoutError);
   t.is(pool.acquire.callCount, 1);
+});
+
+test("does not retry when the signal is aborted", async (t) => {
+  const statementCancelledError = new StatementCancelledError(new Error("aborted"));
+
+  const pool = {
+    acquire: sinon.stub().rejects(statementCancelledError),
+  };
+
+  const { signal } = new AbortController();
+
+  const error = await t.throwsAsync(
+    establishConnection(Logger, pool as unknown as ConnectionPool, 3, true, signal),
+  );
+
+  t.is(error, statementCancelledError);
+  t.is(pool.acquire.callCount, 1);
+  t.is(pool.acquire.firstCall.args[0], signal);
 });

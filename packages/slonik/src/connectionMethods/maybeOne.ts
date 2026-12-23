@@ -12,12 +12,21 @@ export const maybeOne: InternalQueryMethod = async (
   clientConfiguration,
   slonikQuery,
   inheritedQueryId,
+  queryOptions,
 ) => {
   const queryId = inheritedQueryId ?? generateUid();
 
-  const { rows } = await query(log, connection, clientConfiguration, slonikQuery, queryId, {
-    validationType: "MAYBE_ONE_ROW",
-  });
+  const { rows } = await query(
+    log,
+    connection,
+    clientConfiguration,
+    slonikQuery,
+    queryId,
+    queryOptions,
+    {
+      validationType: "MAYBE_ONE_ROW",
+    },
+  );
 
   if (rows.length === 0) {
     return null;

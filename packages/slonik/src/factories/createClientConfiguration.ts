@@ -1,22 +1,8 @@
+import { assertTimeout } from "../routines/assertTimeout.js";
 import type { ClientConfiguration, ClientConfigurationInput } from "../types.js";
 import { createTypeParserPreset } from "./createTypeParserPreset.js";
 import type { DriverTypeParser } from "@slonik/driver";
 import { InvalidConfigurationError } from "@slonik/errors";
-
-// The longest delay that setTimeout supports; longer delays fire immediately.
-const MAXIMUM_TIMEOUT = 2_147_483_647;
-
-const assertTimeout = (name: string, value: unknown, minimum: number) => {
-  if (
-    value !== undefined &&
-    value !== "DISABLE_TIMEOUT" &&
-    !(typeof value === "number" && value >= minimum && value <= MAXIMUM_TIMEOUT)
-  ) {
-    throw new InvalidConfigurationError(
-      `${name} must be "DISABLE_TIMEOUT" or a number between ${minimum} and ${MAXIMUM_TIMEOUT}.`,
-    );
-  }
-};
 
 export const createClientConfiguration = (
   connectionUri: string,
@@ -88,9 +74,19 @@ export const createClientConfiguration = (
     );
   }
 
-  assertTimeout("queueTimeout", clientUserConfigurationInput?.queueTimeout, 0);
+  assertTimeout(
+    "queueTimeout",
+    clientUserConfigurationInput?.queueTimeout,
+    0,
+    InvalidConfigurationError,
+  );
 
-  assertTimeout("socketTimeout", clientUserConfigurationInput?.socketTimeout, 1);
+  assertTimeout(
+    "socketTimeout",
+    clientUserConfigurationInput?.socketTimeout,
+    1,
+    InvalidConfigurationError,
+  );
 
   if (!configuration.typeParsers || configuration.typeParsers === typeParsers) {
     configuration.typeParsers = createTypeParserPreset();
