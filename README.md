@@ -60,6 +60,7 @@ Read: [Stop using Knex.js](https://medium.com/@gajus/bf410349856c)
     - [`postgres` vs `slonik`](#postgres-vs-slonik)
   - [Type parsers](#type-parsers)
     - [Built-in type parsers](#built-in-type-parsers)
+    - [Big integers inside JSON values](#big-integers-inside-json-values)
     - [Overriding type parsers for a `sql` tag](#overriding-type-parsers-for-a-sql-tag)
   - [Interceptors](#interceptors)
     - [Interceptor methods](#interceptor-methods)
@@ -952,6 +953,24 @@ createTimestampTypeParser();
 //   }
 // }
 ```
+
+### Big integers inside JSON values
+
+The `int8` type parser returns a JavaScript `bigint` for a PostgreSQL `bigint` column. This type parser does not apply to values inside `json` or `jsonb` columns. With the default PostgreSQL driver, JSON numbers are parsed as JavaScript numbers and integers outside the safe integer range may lose precision.
+
+To preserve an integer exactly inside a JSON object, cast it to `text` before constructing the JSON in the database:
+
+```ts
+const value = 9_007_199_254_740_999n;
+
+const result = await pool.oneFirst(sql.unsafe`
+  SELECT json_build_object('id', ${value}::bigint::text)
+`);
+
+// { id: '9007199254740999' }
+```
+
+The JSON field is now a string and can be converted to `BigInt` explicitly by the consumer if needed. The same approach works with `jsonb_build_object`.
 
 ### Overriding type parsers for a <code>sql</code> tag
 
