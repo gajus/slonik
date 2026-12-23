@@ -1,5 +1,13 @@
 # @slonik/sql-tag
 
+## 49.17.0
+
+### Patch Changes
+
+- Updated dependencies [[`77ea114`](https://github.com/gajus/slonik/commit/77ea114b7b8c08f62cc9b88371c152632bd2b374), [`5904c7a`](https://github.com/gajus/slonik/commit/5904c7a9a2cd26ed53675d63c0e04dc51c4b7442)]:
+  - @slonik/errors@49.17.0
+  - @slonik/types@49.17.0
+
 ## 49.16.1
 
 ### Patch Changes

@@ -1,5 +1,28 @@
 # slonik
 
+## 49.17.0
+
+### Minor Changes
+
+- [#838](https://github.com/gajus/slonik/pull/838) [`77ea114`](https://github.com/gajus/slonik/commit/77ea114b7b8c08f62cc9b88371c152632bd2b374) Thanks [@gajus](https://github.com/gajus)! - fix: errors identify the query that failed and the code that ran it. Every `SlonikError` now has the `name` of its class, the `sql` of the query (without the bound values) and the PostgreSQL error `code`, and its `stack` includes the code that ran the query, which Slonik's own functions used to push out of the stack trace. The same applies to the stack traces captured by `captureStackTrace`. PostgreSQL errors that do not have a dedicated class (e.g. a column that does not exist, or `RAISE EXCEPTION`) are now thrown as `DatabaseError` instead of the error of `pg`, i.e. they are also emitted by the `error` event of the pool; properties that are specific to `pg` are available under `cause`. A query that is in progress when the connection is reset now always fails with `BackendTerminatedUnexpectedlyError`; queries without values used to fail with `read ECONNRESET`. Transactions that fail with `TupleMovedToAnotherPartitionError` are now retried, as documented.
+
+- [#838](https://github.com/gajus/slonik/pull/838) [`5904c7a`](https://github.com/gajus/slonik/commit/5904c7a9a2cd26ed53675d63c0e04dc51c4b7442) Thanks [@gajus](https://github.com/gajus)! - add `signal` and `statementTimeout` options to every query method, e.g. `pool.any(query, { signal: request.signal, statementTimeout: 600_000 })`. `statementTimeout` overrides the timeout of the pool for that query, and `socketTimeout` allows for it. `signal` cancels the query when it is aborted: a query that waits for a connection is not sent to the database, and the server is asked to cancel a query that is running. The query fails with `StatementCancelledError`, whose `code` is now `57014` even if it was not raised by the database, and its connection remains usable.
+
+- [#838](https://github.com/gajus/slonik/pull/838) [`91cebb4`](https://github.com/gajus/slonik/commit/91cebb415e4705df5b0edd9b4af370eb56668785) Thanks [@gajus](https://github.com/gajus)! - add `isolationLevel` and `readOnly` options to the `transaction` method of pools and connections, e.g. `pool.transaction(handler, { isolationLevel: "SERIALIZABLE", readOnly: true })`. The modes are a part of the statement that starts the transaction, i.e. they also apply to every attempt when the transaction is retried. Nested transactions do not accept them, because they use the modes of their parent transaction: a function that uses the options must accept `DatabasePool` or `DatabasePoolConnection` instead of `CommonQueryMethods`.
+
+### Patch Changes
+
+- [`aebdbf2`](https://github.com/gajus/slonik/commit/aebdbf2dde75b0052e05473518a957e3232d3600) Thanks [@gajus](https://github.com/gajus)! - fix: a transaction is rejected if PostgreSQL rolled it back instead of committing it. If a query fails, then PostgreSQL aborts the entire transaction and answers `COMMIT` with `ROLLBACK`, which is not an error. If the handler of the transaction caught the error of the query and returned, then the transaction was resolved and emitted the `commit` event, even though none of its changes were saved. It is now rejected with `UnexpectedStateError`, whose `cause` is the error of the query, and it is retried if that error can be retried. To recover from a failed query, run it in a nested transaction and catch the error of the nested transaction.
+
+- [#838](https://github.com/gajus/slonik/pull/838) [`c2ce4c8`](https://github.com/gajus/slonik/commit/c2ce4c8a175d41ec6ca0a5e010aba13e0ccaf1c8) Thanks [@gajus](https://github.com/gajus)! - fix: a query that uses the connection of a transaction either runs inside of the transaction or does not run at all. Queries of a connection wait for each other, but the statements that start and end a transaction did not wait for them, e.g. if one of the queries in `Promise.all` failed, then the queries that followed it could run after `ROLLBACK`, i.e. they were saved even though the transaction was rolled back. The same applied to nested transactions and to transactions that are retried. The queries that have not started when a transaction ends are now rejected with `UnexpectedStateError`. If the handler of a transaction returns before its queries end (e.g. because of a missing `await`), then the transaction now waits for them, and it is rolled back if any of them fails; it used to fail with "Expected `activeQueryPromise` to be set.", or to save only some of the queries.
+
+- Updated dependencies [[`77ea114`](https://github.com/gajus/slonik/commit/77ea114b7b8c08f62cc9b88371c152632bd2b374), [`5904c7a`](https://github.com/gajus/slonik/commit/5904c7a9a2cd26ed53675d63c0e04dc51c4b7442), [`c2ce4c8`](https://github.com/gajus/slonik/commit/c2ce4c8a175d41ec6ca0a5e010aba13e0ccaf1c8)]:
+  - @slonik/errors@49.17.0
+  - @slonik/pg-driver@49.17.0
+  - @slonik/driver@49.17.0
+  - @slonik/sql-tag@49.17.0
+  - @slonik/utilities@49.17.0
+
 ## 49.16.1
 
 ### Patch Changes
