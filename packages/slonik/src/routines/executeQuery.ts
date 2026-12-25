@@ -697,11 +697,11 @@ const executeQueryInternal = async (
 
       const processRowsAsync = async (): Promise<QueryResultRow[]> => {
         const results: QueryResultRow[] = [];
-        let firstError: unknown;
+        let failure: undefined | { error: unknown };
         let nextIndex = 0;
 
         const processRemainingRows = async () => {
-          while (nextIndex < rows.length) {
+          while (!failure && nextIndex < rows.length) {
             const index = nextIndex++;
 
             try {
@@ -709,6 +709,10 @@ const executeQueryInternal = async (
               // can interleave their row processing instead of monopolizing the event loop.
               if (index > 0 && index % 100 === 0) {
                 await setImmediate();
+
+                if (failure) {
+                  return;
+                }
               }
 
               results[index] = await transformRowAsync(
@@ -718,11 +722,7 @@ const executeQueryInternal = async (
                 fields,
               );
             } catch (error) {
-              if (!firstError) {
-                firstError = error;
-              }
-
-              nextIndex = rows.length;
+              failure ??= { error };
             }
           }
         };
@@ -733,8 +733,8 @@ const executeQueryInternal = async (
           ),
         );
 
-        if (firstError) {
-          throw firstError;
+        if (failure) {
+          throw failure.error;
         }
 
         return results;
