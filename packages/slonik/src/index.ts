@@ -89,8 +89,10 @@ export {
   type BooleanExpressionSqlToken,
   createSqlTag,
   createSqlTokenSqlFragment,
+  type DateSqlToken,
   type FragmentSqlToken,
   type IdentifierSqlToken,
+  type IntervalSqlToken,
   isSqlToken,
   type JsonBinarySqlToken,
   type JsonSqlToken,
@@ -100,6 +102,7 @@ export {
   type SerializableValue,
   type SqlTag,
   type SqlToken,
+  type TimestampSqlToken,
   type UnnestSqlToken,
   type UuidSqlToken,
 } from "@slonik/sql-tag";

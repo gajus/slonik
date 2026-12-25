@@ -4,6 +4,7 @@
  */
 
 import { createPool, createSqlTag, sql } from "./index.js";
+import type { DateSqlToken, IntervalSqlToken, TimestampSqlToken } from "./index.js";
 import type {
   CommonQueryMethods,
   DatabasePool,
@@ -59,6 +60,13 @@ export const transactionOptions = async (
 
   // @ts-expect-error - The transaction could be nested.
   await anyConnection.transaction(handler, { readOnly: true });
+};
+
+// TypeScript can only generate the declaration of a function that returns a token if the type of the token is exported.
+export const sqlTokens = (): void => {
+  expectTypeOf(sql.date).returns.toEqualTypeOf<DateSqlToken>();
+  expectTypeOf(sql.interval).returns.toEqualTypeOf<IntervalSqlToken>();
+  expectTypeOf(sql.timestamp).returns.toEqualTypeOf<TimestampSqlToken>();
 };
 
 export const queryMethods = async (): Promise<void> => {
