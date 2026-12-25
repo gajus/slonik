@@ -88,4 +88,4 @@ Produces:
 
 ```
 
-Named parameters are matched using `/(?:^|[\s,(]):([a-z_]+)/g` regex.
+The name of a parameter starts with a lower-case letter or an underscore, and can contain letters, digits and underscores, e.g. `:userId`, `:user_id` and `:address1`. A reference is recognised only at the start of the query, or after a white space, a comma or an opening parenthesis (the regex is `/(?:^|[\s(,]):([_a-z]\w*)/g`).

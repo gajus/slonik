@@ -14,9 +14,10 @@ const difference = (a: string[], b: string[]) => {
 };
 
 /**
- * @see https://regex101.com/r/KrEe8i/2
+ * The first character cannot be an upper-case letter or a digit, because these are common in text that is not a
+ * parameter reference, e.g. `to_char(now(), 'HH24 :MI')`.
  */
-const namedPlaceholderRegex = /(?:^|[\s(,]):([_a-z]+)/gu;
+const namedPlaceholderRegex = /(?:^|[\s(,]):([_a-z]\w*)/gu;
 
 /**
  * @see https://github.com/mysqljs/sqlstring/blob/f946198800a8d7f198fcf98d8bb80620595d01ec/lib/SqlString.js#L73
