@@ -1,5 +1,13 @@
 # @slonik/driver
 
+## 49.18.0
+
+### Patch Changes
+
+- Updated dependencies [[`8c649de`](https://github.com/gajus/slonik/commit/8c649de150afbc8b1b8932be267a11be60c005c8), [`bd55710`](https://github.com/gajus/slonik/commit/bd5571059544f7851cc1be2b13b3c11b6138ca0e)]:
+  - @slonik/types@49.18.0
+  - @slonik/utilities@49.18.0
+
 ## 49.17.2
 
 ### Patch Changes

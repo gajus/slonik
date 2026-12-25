@@ -1,6 +1,6 @@
 {
   "name": "@slonik/pg-driver",
-  "version": "49.17.2",
+  "version": "49.18.0",
   "description": "A Node.js PostgreSQL client with strict types, detailed logging and assertions.",
   "keywords": [
     "postgresql",
@@ -32,11 +32,11 @@
     "test": "ava --verbose --serial"
   },
   "dependencies": {
-    "@slonik/driver": "^49.17.2",
-    "@slonik/errors": "^49.17.2",
-    "@slonik/sql-tag": "^49.17.2",
-    "@slonik/types": "^49.17.2",
-    "@slonik/utilities": "^49.17.2",
+    "@slonik/driver": "^49.18.0",
+    "@slonik/errors": "^49.18.0",
+    "@slonik/sql-tag": "^49.18.0",
+    "@slonik/types": "^49.18.0",
+    "@slonik/utilities": "^49.18.0",
     "@types/pg": "^8.16.0",
     "pg": "^8.22.0",
     "pg-query-stream": "^4.12.0",
