@@ -487,17 +487,20 @@ postgresql://[user[:password]@][host[:port]][/database name][?name=value[&...]]
 
 Supported parameters:
 
-| Name               | Meaning                                                                                                                                        | Default   |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `application_name` | [`application_name`](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNECT-APPLICATION-NAME)                                |           |
-| `options`          | [`options`](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNECT-OPTIONS)                                                  |           |
-| `sslcert`          | The location of the [certificate](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-CLIENTCERT).                                | -         |
-| `sslkey`           | The location of the [certificate](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-CLIENTCERT).                                | -         |
-| `sslmode`          | [`sslmode`](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-PROTECTION) (supported values: `disable`, `no-verify`, `require`) | `disable` |
-| `sslrootcert`      | The location of the [root certificate](<(https://www.postgresql.org/docs/current/libpq-ssl.html#LIBQ-SSL-CERTIFICATES)>) file.                 |           |
+| Name               | Meaning                                                                                                                                                       | Default   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `application_name` | [`application_name`](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNECT-APPLICATION-NAME)                                               |           |
+| `options`          | [`options`](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNECT-OPTIONS)                                                                 |           |
+| `sslcert`          | The location of the [certificate](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-CLIENTCERT).                                               | -         |
+| `sslkey`           | The location of the [certificate](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-CLIENTCERT).                                               | -         |
+| `sslmode`          | [`sslmode`](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-PROTECTION) (supported values: `disable`, `no-verify`, `require`, `verify-full`) | `disable` |
+| `sslrootcert`      | The location of the [root certificate](<(https://www.postgresql.org/docs/current/libpq-ssl.html#LIBQ-SSL-CERTIFICATES)>) file.                                |           |
 
 > [!NOTE]
 > Unless listed above, other [libpq parameters](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-PARAMKEYWORDS) are not supported.
+
+> [!NOTE]
+> `sslmode=require` is equivalent to `sslmode=verify-full`, i.e. unlike `libpq`, Slonik verifies the certificate of the server, including its host name. Use `sslmode=no-verify` to encrypt the connection without verifying the certificate.
 
 Examples of valid DSNs:
 

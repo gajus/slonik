@@ -138,7 +138,10 @@ const createClientConfiguration = (
     poolConfiguration.ssl = clientConfiguration.ssl;
   } else if (connectionOptions.sslMode === "disable") {
     poolConfiguration.ssl = false;
-  } else if (connectionOptions.sslMode === "require") {
+  } else if (
+    connectionOptions.sslMode === "require" ||
+    connectionOptions.sslMode === "verify-full"
+  ) {
     poolConfiguration.ssl = true;
   } else if (connectionOptions.sslMode === "no-verify") {
     poolConfiguration.ssl = {

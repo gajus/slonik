@@ -52,7 +52,7 @@ export const parseDsn = (dsn: string): ConnectionOptions => {
         .string()
         .optional()
         .describe("Specifies the location for the secret key used for the client certificate."),
-      sslmode: z.enum(["disable", "no-verify", "require"]).optional(),
+      sslmode: z.enum(["disable", "no-verify", "require", "verify-full"]).optional(),
       sslrootcert: z
         .string()
         .optional()

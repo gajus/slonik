@@ -44,6 +44,13 @@ test("postgresql://localhost/?options=-c%20search_path%3Dfoo", testParse, {
   options: "-c search_path=foo",
 });
 
+for (const sslMode of ["disable", "no-verify", "require", "verify-full"]) {
+  test(`postgresql://localhost/?sslmode=${sslMode}`, testParse, {
+    host: "localhost",
+    sslMode,
+  });
+}
+
 test("postgresql://fo%2Fo:b%2Far@localhost/ba%2Fz", testParse, {
   databaseName: "ba/z",
   host: "localhost",

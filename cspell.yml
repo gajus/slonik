@@ -13,6 +13,7 @@ version: "0.2"
 words:
   - gajus
   - kuizinas
+  - libpq
   - oxlint
   - plpgsql
   - roarr

@@ -14,7 +14,13 @@ export type ConnectionOptions = {
     key?: string;
     rejectUnauthorized: boolean;
   };
-  sslMode?: "disable" | "no-verify" | "require";
+  /**
+   * - "disable" (default) – the connection is not encrypted.
+   * - "no-verify" – the connection is encrypted, but the certificate of the server is not verified.
+   * - "require" and "verify-full" – the connection is encrypted, and the certificate of the server is verified,
+   *   including its host name. `libpq` verifies the host name only if the mode is "verify-full".
+   */
+  sslMode?: "disable" | "no-verify" | "require" | "verify-full";
   username?: string;
 };
 
