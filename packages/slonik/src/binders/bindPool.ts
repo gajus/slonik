@@ -230,6 +230,9 @@ export const bindPool = (
         options?.signal,
       );
     },
+    [Symbol.asyncDispose]: async () => {
+      await pool.end();
+    },
     transaction: async (transactionHandler, options) => {
       // Rejects invalid options before a connection is acquired.
       const startStatement = createStartTransactionStatement(options);

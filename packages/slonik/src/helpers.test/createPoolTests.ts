@@ -124,6 +124,52 @@ export const createPoolTests = (test: TestFn<TestContextType>, driverFactory: Dr
     t.true(true);
   });
 
+  test("ends the pool when the scope that declares it using `await using` exits", async (t) => {
+    const createScope = async () => {
+      await using pool = await createPool(t.context.dsn, {
+        driverFactory,
+      });
+
+      t.is(await pool.oneFirst(sql.unsafe`SELECT 1`), 1);
+      t.is(pool.state().state, "ACTIVE");
+
+      return pool;
+    };
+
+    const pool = await createScope();
+
+    t.is(pool.state().state, "ENDED");
+  });
+
+  test("ends the pool when the scope that declares it using `await using` throws an error", async (t) => {
+    const pools: DatabasePool[] = [];
+
+    const error = await t.throwsAsync(async () => {
+      await using pool = await createPool(t.context.dsn, {
+        driverFactory,
+      });
+
+      pools.push(pool);
+
+      await pool.connect(async () => {
+        throw new Error("foo");
+      });
+    });
+
+    t.is(error?.message, "foo");
+    t.is(pools[0].state().state, "ENDED");
+  });
+
+  test("a pool that is declared using `await using` can be ended before its scope exits", async (t) => {
+    await t.notThrowsAsync(async () => {
+      await using pool = await createPool(t.context.dsn, {
+        driverFactory,
+      });
+
+      await pool.end();
+    });
+  });
+
   test("pool.end() resolves when there are no more connections (no connections at start)", async (t) => {
     const pool = await createPool(t.context.dsn, {
       driverFactory,

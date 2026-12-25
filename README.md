@@ -607,6 +607,20 @@ main();
 > [!NOTE]
 > `pool.end()` does not terminate active connections/ transactions.
 
+If the pool is used only in one scope (e.g. in a script or in a test), declare it using [`await using`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/await_using). The pool is then ended when the scope exits, including when it exits because of an error, e.g.
+
+```ts
+import { createPool, sql } from "slonik";
+
+const main = async () => {
+  await using pool = await createPool("postgres://");
+
+  await pool.query(sql.unsafe`SELECT 1`);
+};
+
+await main();
+```
+
 ### Describing the current state of the connection pool
 
 Use `pool.state()` to find out if pool is alive and how many connections are active and idle, and how many clients are waiting for a connection.

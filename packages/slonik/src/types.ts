@@ -196,6 +196,11 @@ export type DatabasePool = CommonQueryMethods &
     readonly configuration: ClientConfiguration;
     readonly connect: <T>(connectionRoutine: ConnectionRoutine<T>) => Promise<T>;
     readonly end: () => Promise<void>;
+    /**
+     * Ends the pool when the scope that declares it using `await using` exits, e.g.
+     * `await using pool = await createPool("postgres://");`
+     */
+    readonly [Symbol.asyncDispose]: () => Promise<void>;
     readonly state: () => PoolState;
     readonly transaction: TransactionWithModesFunction;
   };
