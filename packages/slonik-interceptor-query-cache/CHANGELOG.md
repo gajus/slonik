@@ -1,5 +1,7 @@
 # slonik-interceptor-query-cache
 
+## 49.18.0
+
 ## 49.17.2
 
 ## 49.17.1

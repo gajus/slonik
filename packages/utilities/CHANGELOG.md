@@ -1,5 +1,19 @@
 # @slonik/utilities
 
+## 49.18.0
+
+### Minor Changes
+
+- [`bd55710`](https://github.com/gajus/slonik/commit/bd5571059544f7851cc1be2b13b3c11b6138ca0e) Thanks [@gajus](https://github.com/gajus)! - accept `sslmode=verify-full` in the connection URI, e.g. `postgres://user@db.example.com/app?sslmode=verify-full`. It is equivalent to `sslmode=require`, which already verifies the certificate of the server, including its host name. Previously, a connection URI with this mode was rejected with a `ZodError`.
+
+### Patch Changes
+
+- [`8c649de`](https://github.com/gajus/slonik/commit/8c649de150afbc8b1b8932be267a11be60c005c8) Thanks [@gajus](https://github.com/gajus)! - describe the API in the editor: the query methods (what they return, and which errors they throw), the interceptor methods, the `sql` helpers and the errors now have a description, which editors show when you hover over them and in the autocomplete list.
+
+- Updated dependencies [[`8c649de`](https://github.com/gajus/slonik/commit/8c649de150afbc8b1b8932be267a11be60c005c8), [`bd55710`](https://github.com/gajus/slonik/commit/bd5571059544f7851cc1be2b13b3c11b6138ca0e)]:
+  - @slonik/errors@49.18.0
+  - @slonik/types@49.18.0
+
 ## 49.17.2
 
 ### Patch Changes

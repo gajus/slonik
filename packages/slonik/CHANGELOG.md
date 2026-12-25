@@ -1,5 +1,32 @@
 # slonik
 
+## 49.18.0
+
+### Minor Changes
+
+- [`7dcdbcf`](https://github.com/gajus/slonik/commit/7dcdbcfe27824a3521d8bbed9e7bef07113013c6) Thanks [@gajus](https://github.com/gajus)! - support declaring a pool using `await using`, e.g. `await using pool = await createPool("postgres://")`. The pool is ended when the scope that declares it exits, including when it exits because of an error.
+
+- [`8906a4d`](https://github.com/gajus/slonik/commit/8906a4d98fa31d7950e2e3b5c41cecff68ca08f2) Thanks [@gajus](https://github.com/gajus)! - export the `DateSqlToken`, `IntervalSqlToken` and `TimestampSqlToken` types. Without them, TypeScript could not generate the declaration of a function that returns the result of `sql.date`, `sql.interval` or `sql.timestamp`, e.g. `export const daysAgo = (days: number) => sql.interval({ days })` failed with "The inferred type of 'daysAgo' cannot be named without a reference to …" (TS2742) if the packages were installed using pnpm.
+
+- [`bd55710`](https://github.com/gajus/slonik/commit/bd5571059544f7851cc1be2b13b3c11b6138ca0e) Thanks [@gajus](https://github.com/gajus)! - accept `sslmode=verify-full` in the connection URI, e.g. `postgres://user@db.example.com/app?sslmode=verify-full`. It is equivalent to `sslmode=require`, which already verifies the certificate of the server, including its host name. Previously, a connection URI with this mode was rejected with a `ZodError`.
+
+- [`4023f99`](https://github.com/gajus/slonik/commit/4023f9988e709b4888d8e5e5c7ffe32f9d76d4e4) Thanks [@gajus](https://github.com/gajus)! - describe queries using the [standard OpenTelemetry attributes](https://opentelemetry.io/docs/specs/semconv/db/postgresql/) if `tracing` is enabled, i.e. observability tools recognise the `slonik.executeQuery` spans as database queries: `db.system.name`, `db.namespace`, `db.query.text`, `server.address` and `server.port`, and `db.response.status_code` and `error.type` if the query failed. The kind of these spans is now `CLIENT` instead of `INTERNAL`. The `sql` attribute is unchanged.
+
+### Patch Changes
+
+- [`8c649de`](https://github.com/gajus/slonik/commit/8c649de150afbc8b1b8932be267a11be60c005c8) Thanks [@gajus](https://github.com/gajus)! - describe the API in the editor: the query methods (what they return, and which errors they throw), the interceptor methods, the `sql` helpers and the errors now have a description, which editors show when you hover over them and in the autocomplete list.
+
+- [#843](https://github.com/gajus/slonik/pull/843) [`4cee2d8`](https://github.com/gajus/slonik/commit/4cee2d8a70958c943aabb47e66b8b14673964721) Thanks [@inj-src](https://github.com/inj-src)! - perf: reduce the overhead of `transformRowAsync` (e.g. of a result parser) for results with many rows
+
+  If a transformation rejects, Slonik skips the remaining rows, waits for those in progress, and rejects with the first reason, even if it is `undefined`.
+
+- Updated dependencies [[`8c649de`](https://github.com/gajus/slonik/commit/8c649de150afbc8b1b8932be267a11be60c005c8), [`4acb150`](https://github.com/gajus/slonik/commit/4acb150ebef20ee402f3417a1377a8044e374db4), [`bd55710`](https://github.com/gajus/slonik/commit/bd5571059544f7851cc1be2b13b3c11b6138ca0e)]:
+  - @slonik/errors@49.18.0
+  - @slonik/sql-tag@49.18.0
+  - @slonik/utilities@49.18.0
+  - @slonik/pg-driver@49.18.0
+  - @slonik/driver@49.18.0
+
 ## 49.17.2
 
 ### Patch Changes

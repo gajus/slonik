@@ -1,5 +1,22 @@
 # @slonik/pg-driver
 
+## 49.18.0
+
+### Minor Changes
+
+- [`bd55710`](https://github.com/gajus/slonik/commit/bd5571059544f7851cc1be2b13b3c11b6138ca0e) Thanks [@gajus](https://github.com/gajus)! - accept `sslmode=verify-full` in the connection URI, e.g. `postgres://user@db.example.com/app?sslmode=verify-full`. It is equivalent to `sslmode=require`, which already verifies the certificate of the server, including its host name. Previously, a connection URI with this mode was rejected with a `ZodError`.
+
+### Patch Changes
+
+- [`4acb150`](https://github.com/gajus/slonik/commit/4acb150ebef20ee402f3417a1377a8044e374db4) Thanks [@gajus](https://github.com/gajus)! - add `@types/pg` as a dependency. Without it, TypeScript did not know the type of the `DatabaseError` that `@slonik/pg-driver` exports, e.g. `if (error.cause instanceof DatabaseError) console.log(error.cause.code)` failed with "Property 'code' does not exist on type 'Error'", unless the project had `@types/pg` installed.
+
+- Updated dependencies [[`8c649de`](https://github.com/gajus/slonik/commit/8c649de150afbc8b1b8932be267a11be60c005c8), [`bd55710`](https://github.com/gajus/slonik/commit/bd5571059544f7851cc1be2b13b3c11b6138ca0e)]:
+  - @slonik/errors@49.18.0
+  - @slonik/sql-tag@49.18.0
+  - @slonik/types@49.18.0
+  - @slonik/utilities@49.18.0
+  - @slonik/driver@49.18.0
+
 ## 49.17.2
 
 ### Patch Changes

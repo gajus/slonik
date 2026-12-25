@@ -1,5 +1,16 @@
 # slonik-sql-tag-raw
 
+## 49.18.0
+
+### Minor Changes
+
+- [`0a7e5f1`](https://github.com/gajus/slonik/commit/0a7e5f139951cbe7eda62dc23e8c11f57fceecca) Thanks [@gajus](https://github.com/gajus)! - allow upper-case letters and digits in the names of `raw` parameters, e.g. `raw("SELECT :userId, :address1", { address1, userId })`. Previously, only the part of the name that consists of lower-case letters and underscores was matched, e.g. `:userId` failed with "Named parameter reference does not have a matching value." or, if there was a value named `user`, produced `$1Id`.
+
+### Patch Changes
+
+- Updated dependencies [[`8c649de`](https://github.com/gajus/slonik/commit/8c649de150afbc8b1b8932be267a11be60c005c8)]:
+  - @slonik/sql-tag@49.18.0
+
 ## 49.17.2
 
 ### Patch Changes
