@@ -1632,10 +1632,8 @@ test("pool handles mixed connection states during shutdown", async (t) => {
     message: "Connection pool is being terminated.",
   });
 
-  // Release all acquired connections
-  await acquired.release();
-  await extraAcquired1.release();
-  await extraAcquired2.release();
+  // Release all acquired connections at once, i.e. before the pool starts to destroy them
+  await Promise.all([acquired.release(), extraAcquired1.release(), extraAcquired2.release()]);
 
   await endPromise;
 
