@@ -1,6 +1,6 @@
-# slonik-dataloaders
+# @slonik/dataloaders
 
-[![NPM version](http://img.shields.io/npm/v/slonik-sql-tag-raw.svg?style=flat-square)](https://www.npmjs.org/package/slonik-sql-tag-raw)
+[![NPM version](http://img.shields.io/npm/v/@slonik/dataloaders.svg?style=flat-square)](https://www.npmjs.org/package/@slonik/dataloaders)
 [![Canonical Code Style](https://img.shields.io/badge/code%20style-canonical-blue.svg?style=flat-square)](https://github.com/gajus/canonical)
 [![Twitter Follow](https://img.shields.io/twitter/follow/kuizinas.svg?style=social&label=Follow)](https://twitter.com/kuizinas)
 
@@ -11,15 +11,25 @@ Utilities for creating [DataLoaders](https://github.com/graphql/dataloader) usin
 Example usage:
 
 ```ts
+import { createPool, sql } from "slonik";
+import { createNodeByIdLoaderClass } from "@slonik/dataloaders";
+import { z } from "zod";
+
+const User = z.object({
+  email: z.string(),
+  firstName: z.string(),
+  id: z.number(),
+});
+
 const UserByIdLoader = createNodeByIdLoaderClass({
   query: sql.type(User)`
     SELECT
       *
-    FROM user
+    FROM "user"
   `,
 });
 
-const pool = createPool("postgresql://");
+const pool = await createPool("postgresql://");
 const loader = new UserByIdLoader(pool);
 const user = await loader.load(99);
 ```
@@ -27,15 +37,17 @@ const user = await loader.load(99);
 By default, the loader will look for an integer column named `id` to use as the key. You can specify a different column to use like this:
 
 ```ts
-const UserByIdLoader = createNodeByIdLoaderClass({
+import { createNodeByIdLoaderClass } from "@slonik/dataloaders";
+
+const UserByEmailLoader = createNodeByIdLoaderClass({
   column: {
-    name: 'unique_id',
-    type: 'text',
-  }
+    name: "email",
+    type: "text",
+  },
   query: sql.type(User)`
     SELECT
       *
-    FROM user
+    FROM "user"
   `,
 });
 ```
@@ -45,23 +57,26 @@ const UserByIdLoader = createNodeByIdLoaderClass({
 Example usage
 
 ```ts
-const UserConnectionLoader = createConnectionLoaderClass<User>({
+import { createPool } from "slonik";
+import { createConnectionLoaderClass } from "@slonik/dataloaders";
+
+const UserConnectionLoader = createConnectionLoaderClass({
   query: sql.type(User)`
     SELECT
       *
-    FROM user
+    FROM "user"
   `,
 });
 
-const pool = createPool("postgresql://");
-const loader = new UserByIdLoader(pool);
+const pool = await createPool("postgresql://");
+const loader = new UserConnectionLoader(pool);
 const connection = await loader.load({
   where: ({ firstName }) => sql.fragment`${firstName} = 'Susan'`,
   orderBy: ({ firstName }) => [[firstName, "ASC"]],
 });
 ```
 
-When calling `load`, you can include `where` and `orderBy` expression factories that will be used to generate each respective clause. These factory functions allow for type-safe loader usage and abstract away the actual table alias used inside the generated SQL query. Note that the column names passed to each factory reflect the type provided when creating the loader class (i.e. `User` in the example above); however, each column name is transformed using `columnNameTransformer` as described below.
+When calling `load`, you can include `where` and `orderBy` expression factories that will be used to generate each respective clause. These factory functions allow for type-safe loader usage and abstract away the actual table alias used inside the generated SQL query. Note that the column names passed to each factory reflect the type of the query provided when creating the loader class (i.e. `User` in the example above); however, each column name is transformed using `columnNameTransformer` as described below.
 
 Usage example with forward pagination:
 
@@ -99,19 +114,22 @@ const connection = await loader.load({
 
 #### Working with edge fields
 
-It's possible to request columns that will be exposed as fields on the edge type in your schema, as opposed to on the node type. These fields should be included in your query and the TypeScript type provided to the loader. The loader returns each row of the results as both the `edge` and the `node`, so all requested columns are available inside the resolvers for either type. Note: each requested column should be unique, so if there's a name conflict, you should use an appropriate alias. For example:
+It's possible to request columns that will be exposed as fields on the edge type in your schema, as opposed to on the node type. These fields should be included in your query and its type. The loader returns each row of the results as both the `edge` and the `node`, so all requested columns are available inside the resolvers for either type. Note: each requested column should be unique, so if there's a name conflict, you should use an appropriate alias. For example:
 
 ```ts
-const UserConnectionLoader = createConnectionLoaderClass<User & { edgeCreatedAt }>({
-  query: sql.unsafe`
+import { createConnectionLoaderClass } from "@slonik/dataloaders";
+import { z } from "zod";
+
+const UserConnectionLoader = createConnectionLoaderClass({
+  query: sql.type(User.extend({ edgeCreatedAt: z.number() }))`
     SELECT
-      user.id,
-      user.name,
-      user.created_at,
+      "user".id,
+      "user".email,
+      "user".first_name,
       friend.created_at edge_created_at
-    FROM user
+    FROM "user"
     INNER JOIN friend ON
-      user.id = friend.user_id
+      "user".id = friend.user_id
   `,
 });
 ```
@@ -120,12 +138,12 @@ In the example above, if the field on the Edge type in the schema is named `crea
 
 ### `columnNameTransformer`
 
-Both types of loaders also accept an `columnNameTransformer` option. By default, the transformer used is [snake-case](https://www.npmjs.com/package/snake-case). The default assumes:
+Both types of loaders also accept a `columnNameTransformer` option. By default, the transformer used is [snake-case](https://www.npmjs.com/package/snake-case). The default assumes:
 
 - You're using conventional snake case column names; and
-- You're using either [`slonik-interceptor-field-name-transformation`](https://github.com/gajus/slonik-interceptor-field-name-transformation) or the [`slonik-interceptor-preset`](https://github.com/gajus/slonik-interceptor-preset), which means the columns are returned as camelCased in the query results
+- You're using [`slonik-interceptor-field-name-transformation`](https://github.com/gajus/slonik/tree/main/packages/slonik-interceptor-field-name-transformation), which means the columns are returned as camelCased in the query results
 
-By using the `columnNameTransformer` (snake case), fields can be referenced by their names as they appear in the results when calling the loader, while still referencing the correct columns inside the query itself. If your usage doesn't meet the above two criteria, consider providing an alternative transformer, like an identify function.
+By using the `columnNameTransformer` (snake case), fields can be referenced by their names as they appear in the results when calling the loader, while still referencing the correct columns inside the query itself. If your usage doesn't meet the above two criteria, consider providing an alternative transformer, like an identity function.
 
 ## Acknowledgments
 

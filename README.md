@@ -155,7 +155,6 @@ Read: [Stop using Knex.js](https://medium.com/@gajus/bf410349856c)
     - [Capture stack trace](#capture-stack-trace)
     - [Tracing](#tracing)
   - [Syntax Highlighting](#syntax-highlighting)
-    - [Atom Syntax Highlighting Plugin](#atom-syntax-highlighting-plugin)
     - [VS Code Syntax Highlighting Extension](#vs-code-syntax-highlighting-extension)
 
 ## About Slonik
@@ -179,7 +178,7 @@ Among the primary reasons for developing Slonik, was the motivation to reduce th
 Suppose the requirement is to write a method that retrieves a resource ID given values defining (what we assume to be) a unique constraint. If we did not have the aforementioned helper methods available, then it would need to be written as:
 
 ```ts
-import { sql, type DatabaseConnection } from "slonik";
+import { type DatabaseConnection } from "slonik";
 
 type DatabaseRecordIdType = number;
 
@@ -201,13 +200,15 @@ const getFooIdByBar = async (
     throw new Error("Data integrity constraint violation.");
   }
 
-  return fooResult[0].id;
+  return fooResult.rows[0].id;
 };
 ```
 
 `oneFirst` method abstracts all of the above logic into:
 
 ```ts
+import { type DatabaseConnection } from "slonik";
+
 const getFooIdByBar = (
   connection: DatabaseConnection,
   bar: string,
@@ -231,6 +232,8 @@ In the absence of helper methods, the overhead of repeating code becomes particu
 Furthermore, using methods that guarantee the shape of the results allows us to leverage static type checking and catch some of the errors even before executing the code, e.g.
 
 ```ts
+// This is not valid, because `fooId` is an array
+
 const fooId = await connection.many(sql.typeAlias("id")`
   SELECT id
   FROM foo
@@ -243,7 +246,7 @@ await connection.query(sql.typeAlias("void")`
 `);
 ```
 
-Static type check of the above example will produce a warning as the `fooId` is guaranteed to be an array and binding of the last query is expecting a primitive value.
+Static type check of the above example will produce an error as the `fooId` is guaranteed to be an array and binding of the last query is expecting a primitive value.
 
 ### Protecting against unsafe connection handling
 
@@ -349,6 +352,8 @@ A query that uses `transactionConnection` either runs inside of the transaction 
 If a query fails, then PostgreSQL aborts the entire transaction, even if the promise is resolved, e.g. because the error was caught. The transaction is then rejected with `UnexpectedStateError` (the `cause` is the error of the query), because none of its changes were saved. To recover from a failed query, run it in a [nested transaction](#transaction-nesting) and catch the error of the nested transaction:
 
 ```ts
+import { UniqueIntegrityConstraintViolationError } from "slonik";
+
 await connection.transaction(async (transactionConnection) => {
   await transactionConnection.query(sql.typeAlias("void")`INSERT INTO foo (bar) VALUES ('baz')`);
 
@@ -425,7 +430,7 @@ connection.query("SELECT 1");
 
 Query methods only accept queries constructed using the `sql` tagged template literal, so TypeScript rejects the above invocation.
 
-This means that the only way to run a query is by constructing it using [`sql` tagged template literal](https://github.com/gajus/slonik#value-placeholders-tagged-template-literals), e.g.
+This means that the only way to run a query is by constructing it using [`sql` tagged template literal](#tagged-template-literals), e.g.
 
 ```ts
 connection.query(sql.unsafe`SELECT 1`);
@@ -482,8 +487,26 @@ To sum up, Slonik is designed to prevent accidental creation of queries vulnerab
 
 Slonik client is configured using a custom connection URI (DSN).
 
-```tson
-postgresql://[user[:password]@][host[:port]][/database name][?name=value[&...]]
+```json
+{
+  "context": {
+    "package": "slonik",
+    "poolId": "1",
+    "connectionId": "3",
+    "queryId": "4",
+    "sql": "SELECT cinema_id \"cinemaId\", target_data \"targetData\" FROM cinema_data_task WHERE id = $1",
+    "stackTrace": [
+      "node:internal/process/task_queues:104:5",
+      "file:///src/bin/commands/do-cinema-data-tasks.js:603:26"
+    ],
+    "values": [17953947],
+    "logLevel": 20
+  },
+  "message": "executing query",
+  "sequence": "0",
+  "time": 1798179301029,
+  "version": "2.0.0"
+}
 ```
 
 Supported parameters:
@@ -493,9 +516,9 @@ Supported parameters:
 | `application_name` | [`application_name`](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNECT-APPLICATION-NAME)                                               |           |
 | `options`          | [`options`](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNECT-OPTIONS)                                                                 |           |
 | `sslcert`          | The location of the [certificate](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-CLIENTCERT).                                               | -         |
-| `sslkey`           | The location of the [certificate](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-CLIENTCERT).                                               | -         |
+| `sslkey`           | The location of the private key of the [certificate](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-CLIENTCERT).                            | -         |
 | `sslmode`          | [`sslmode`](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-PROTECTION) (supported values: `disable`, `no-verify`, `require`, `verify-full`) | `disable` |
-| `sslrootcert`      | The location of the [root certificate](<(https://www.postgresql.org/docs/current/libpq-ssl.html#LIBQ-SSL-CERTIFICATES)>) file.                                |           |
+| `sslrootcert`      | The location of the [root certificate](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-CERTIFICATES) file.                                   |           |
 
 > [!NOTE]
 > Unless listed above, other [libpq parameters](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-PARAMKEYWORDS) are not supported.
@@ -515,12 +538,14 @@ postgresql://foo:bar@localhost
 postgresql://foo@localhost/bar?application_name=baz
 ```
 
-Unix-domain socket connection is chosen if the host part is either empty or looks like an absolute path name.
+Unix-domain socket connection is chosen if the host looks like an absolute path name.
 
 ```text
 postgresql:///dbname?host=/var/lib/postgresql
 postgresql://%2Fvar%2Flib%2Fpostgresql/dbname
 ```
+
+If the host is not specified, then the `PGHOST` environment variable is used (or `localhost`, if it is not defined).
 
 Other configurations are available through the [`clientConfiguration` parameter](https://github.com/gajus/slonik#api).
 
@@ -582,9 +607,9 @@ Beware that in the latter example, the connection picked to execute the query is
 
 ### End connection pool
 
-Use `pool.end()` to end idle connections and prevent creation of new connections.
+Use `pool.end()` to close all connections and prevent creation of new connections.
 
-The result of `pool.end()` is a promise that is resolved when all connections are ended.
+The result of `pool.end()` is a promise that is resolved when all connections are closed. The queries that are in progress have `gracefulTerminationTimeout` to complete.
 
 ```ts
 import { createPool, sql } from "slonik";
@@ -595,7 +620,7 @@ const pool = await createPool("postgres://", {
 });
 
 const main = async () => {
-  await pool.query(sql.typeAlias("id")`
+  await pool.query(sql.unsafe`
     SELECT 1 AS id
   `);
 
@@ -605,8 +630,8 @@ const main = async () => {
 main();
 ```
 
-> [!NOTE]
-> `pool.end()` does not terminate active connections/ transactions.
+> [!IMPORTANT]
+> `pool.end()` does not wait for active transactions and `pool.connect()` routines. The queries that they execute after the pool is ended fail. Wait for them before calling `pool.end()`.
 
 If the pool is used only in one scope (e.g. in a script or in a test), declare it using [`await using`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/await_using). The pool is then ended when the scope exits, including when it exits because of an error, e.g.
 
@@ -627,7 +652,7 @@ await main();
 Use `pool.state()` to find out if pool is alive and how many connections are active and idle, and how many clients are waiting for a connection.
 
 ```ts
-import { createPool, sql } from "slonik";
+import { createPool } from "slonik";
 import { createPgDriverFactory } from "@slonik/pg-driver";
 
 const pool = await createPool("postgres://", {
@@ -640,18 +665,20 @@ const main = async () => {
   // {
   //   acquiredConnections: 0,
   //   idleConnections: 0,
+  //   pendingConnections: 0,
   //   pendingDestroyConnections: 0,
   //   pendingReleaseConnections: 0,
   //   state: 'ACTIVE',
   //   waitingClients: 0,
   // }
 
-  await pool.connect(() => {
+  await pool.connect(async () => {
     pool.state();
 
     // {
     //   acquiredConnections: 1,
     //   idleConnections: 0,
+    //   pendingConnections: 0,
     //   pendingDestroyConnections: 0,
     //   pendingReleaseConnections: 0,
     //   state: 'ACTIVE',
@@ -659,13 +686,15 @@ const main = async () => {
     // }
   });
 
+  // The connection is being reset. It becomes idle once this is done.
   pool.state();
 
   // {
   //   acquiredConnections: 0,
-  //   idleConnections: 1,
+  //   idleConnections: 0,
+  //   pendingConnections: 0,
   //   pendingDestroyConnections: 0,
-  //   pendingReleaseConnections: 0,
+  //   pendingReleaseConnections: 1,
   //   state: 'ACTIVE',
   //   waitingClients: 0,
   // }
@@ -677,6 +706,7 @@ const main = async () => {
   // {
   //   acquiredConnections: 0,
   //   idleConnections: 0,
+  //   pendingConnections: 0,
   //   pendingDestroyConnections: 0,
   //   pendingReleaseConnections: 0,
   //   state: 'ENDED',
@@ -687,18 +717,15 @@ const main = async () => {
 main();
 ```
 
-> [!NOTE]
-> `pool.end()` does not terminate active connections/ transactions.
-
 ### API
 
 ```ts
 /**
  * @param connectionUri PostgreSQL [Connection URI](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING).
  */
-createPool(
+declare function createPool(
   connectionUri: string,
-  clientConfiguration?: ClientConfigurationInput
+  clientConfiguration?: ClientConfigurationInput,
 ): Promise<DatabasePool>;
 
 /**
@@ -709,7 +736,7 @@ createPool(
  * @property driverFactory Overrides the default DriverFactory. (Default: "pg" driver factory)
  * @property foreignConnections What to do when a query that runs while a transaction is open uses a connection that is not associated with the transaction: "reject" throws `UnexpectedForeignConnectionError`, "allow" runs the query outside of the transaction. See [Protecting against unsafe transaction handling](#protecting-against-unsafe-transaction-handling). (Default: "reject")
  * @property gracefulTerminationTimeout Timeout (in milliseconds) that kicks in after a connection with an active query is requested to end, or an active query is [cancelled](#cancelling-a-query). This is the amount of time that is allowed for query to complete before terminating it. (Default: 5000)
- * @property idleInTransactionSessionTimeout Timeout (in milliseconds) after which idle clients are closed. Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 60000)
+ * @property idleInTransactionSessionTimeout Timeout (in milliseconds) after which the database closes a connection that is idle inside of an open transaction. The transaction then fails with `IdleTransactionTimeoutError`. Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 60000)
  * @property idleTimeout Timeout (in milliseconds) after which idle clients are closed. The pool keeps `minPoolSize` clients open. Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 5000)
  * @property interceptors An array of [Slonik interceptors](https://github.com/gajus/slonik#interceptors).
  * @property maximumConnectionAge The maximum age of a connection allowed in the pool. After this age, the connection will be destroyed. Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 30 minutes)
@@ -730,32 +757,32 @@ createPool(
  * @property typeParsers An array of [Slonik type parsers](https://github.com/gajus/slonik#type-parsers).
  */
 type ClientConfigurationInput = {
-  captureStackTrace?: boolean,
-  connectionRetryLimit?: number,
-  connectionTimeout?: number | 'DISABLE_TIMEOUT',
-  dangerouslyAllowForeignConnections?: boolean, // deprecated, use foreignConnections: 'allow'
-  driverFactory?: DriverFactory,
-  foreignConnections?: 'allow' | 'reject',
-  gracefulTerminationTimeout?: number,
-  idleInTransactionSessionTimeout?: number | 'DISABLE_TIMEOUT',
-  idleTimeout?: number | 'DISABLE_TIMEOUT',
-  interceptors?: readonly Interceptor[],
-  maximumConnectionAge?: number | 'DISABLE_TIMEOUT',
-  maximumPoolSize?: number, // deprecated, use maxPoolSize
-  maxPoolSize?: number,
-  minimumPoolSize?: number, // deprecated, use minPoolSize
-  minPoolSize?: number,
-  password?: string | (() => Promise<string> | string),
-  poolName?: string,
-  queryRetryLimit?: number,
-  queueTimeout?: number | 'DISABLE_TIMEOUT',
-  resetConnection?: (basicConnection: BasicConnection) => Promise<void>,
-  socketTimeout?: number | 'DISABLE_TIMEOUT',
-  ssl?: tls.ConnectionOptions,
-  statementTimeout?: number | 'DISABLE_TIMEOUT',
-  tracing?: boolean,
-  transactionRetryLimit?: number,
-  typeParsers?: readonly DriverTypeParser[],
+  captureStackTrace?: boolean;
+  connectionRetryLimit?: number;
+  connectionTimeout?: number | "DISABLE_TIMEOUT";
+  dangerouslyAllowForeignConnections?: boolean; // deprecated, use foreignConnections: 'allow'
+  driverFactory?: DriverFactory;
+  foreignConnections?: "allow" | "reject";
+  gracefulTerminationTimeout?: number;
+  idleInTransactionSessionTimeout?: number | "DISABLE_TIMEOUT";
+  idleTimeout?: number | "DISABLE_TIMEOUT";
+  interceptors?: readonly Interceptor[];
+  maximumConnectionAge?: number | "DISABLE_TIMEOUT";
+  maximumPoolSize?: number; // deprecated, use maxPoolSize
+  maxPoolSize?: number;
+  minimumPoolSize?: number; // deprecated, use minPoolSize
+  minPoolSize?: number;
+  password?: string | (() => Promise<string> | string);
+  poolName?: string;
+  queryRetryLimit?: number;
+  queueTimeout?: number | "DISABLE_TIMEOUT";
+  resetConnection?: (basicConnection: BasicConnection) => Promise<void>;
+  socketTimeout?: number | "DISABLE_TIMEOUT";
+  ssl?: tls.ConnectionOptions;
+  statementTimeout?: number | "DISABLE_TIMEOUT";
+  tracing?: boolean;
+  transactionRetryLimit?: number;
+  typeParsers?: readonly DriverTypeParser[];
 };
 
 type BasicConnection = {
@@ -782,7 +809,7 @@ await pool.query(sql.typeAlias("id")`SELECT 1 AS id`);
 
 None.
 
-Check out [`slonik-interceptor-preset`](https://github.com/gajus/slonik-interceptor-preset) for an opinionated collection of interceptors.
+Read: [Community interceptors](#community-interceptors).
 
 #### Default type parsers
 
@@ -791,8 +818,8 @@ These type parsers are enabled by default:
 | Type name     | Implementation                                            |
 | ------------- | --------------------------------------------------------- |
 | `date`        | Produces a literal date as a string (format: YYYY-MM-DD). |
-| `int8`        | Produces an integer.                                      |
-| `interval`    | Produces interval in seconds (integer).                   |
+| `int8`        | Produces a `bigint`.                                      |
+| `interval`    | Produces interval in seconds.                             |
 | `numeric`     | Produces a float.                                         |
 | `timestamp`   | Produces a unix timestamp (in milliseconds).              |
 | `timestamptz` | Produces a unix timestamp (in milliseconds).              |
@@ -800,6 +827,8 @@ These type parsers are enabled by default:
 To disable the default type parsers, pass an empty array, e.g.
 
 ```ts
+import { createPool } from "slonik";
+
 await createPool("postgres://", {
   typeParsers: [],
 });
@@ -808,7 +837,7 @@ await createPool("postgres://", {
 You can create default type parser collection using `createTypeParserPreset`, e.g.
 
 ```ts
-import { createTypeParserPreset } from "slonik";
+import { createPool, createTypeParserPreset } from "slonik";
 import { createPgDriverFactory } from "@slonik/pg-driver";
 
 await createPool("postgres://", {
@@ -824,7 +853,7 @@ There are 6 types of configurable timeouts:
 | Configuration                     | Description                                                                                                                                                                                                                                                                                                      | Default           |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
 | `connectionTimeout`               | Timeout (in milliseconds) after which an error is raised if connection cannot be established.                                                                                                                                                                                                                    | 5000              |
-| `idleInTransactionSessionTimeout` | Timeout (in milliseconds) after which idle clients are closed. Use 'DISABLE_TIMEOUT' constant to disable the timeout.                                                                                                                                                                                            | 60000             |
+| `idleInTransactionSessionTimeout` | Timeout (in milliseconds) after which the database closes a connection that is idle inside of an open transaction. Use 'DISABLE_TIMEOUT' constant to disable the timeout.                                                                                                                                        | 60000             |
 | `idleTimeout`                     | Timeout (in milliseconds) after which idle clients are closed. The pool keeps `minPoolSize` clients open. Use 'DISABLE_TIMEOUT' constant to disable the timeout.                                                                                                                                                 | 5000              |
 | `queueTimeout`                    | Timeout (in milliseconds) after which an error ([`QueueTimeoutError`](#handling-queuetimeouterror)) is raised if the pool is full and no connection becomes available. Use 'DISABLE_TIMEOUT' constant to disable the timeout.                                                                                    | `DISABLE_TIMEOUT` |
 | `socketTimeout`                   | Timeout (in milliseconds) after which the connection is closed ([`SocketTimeoutError`](#handling-sockettimeouterror)) if the server does not send any data while a query is in progress. See [Closing stalled connections](#closing-stalled-connections). Use 'DISABLE_TIMEOUT' constant to disable the timeout. | `DISABLE_TIMEOUT` |
@@ -847,6 +876,8 @@ A connection can stop answering without being closed, e.g. when a proxy, a conne
 `socketTimeout` closes the connection if the server does not send any data for that long while a query is in progress or a stream fetches rows. The query fails with [`SocketTimeoutError`](#handling-sockettimeouterror), and the pool replaces the connection.
 
 ```ts
+import { createPool } from "slonik";
+
 const pool = await createPool("postgres://", {
   // Longer than the longest time a query runs without returning any rows.
   socketTimeout: 90_000,
@@ -883,7 +914,7 @@ result;
 // 'foo'
 ```
 
-Connection is released back to the pool after the promise produced by the function supplied to `connect()` method is either resolved or rejected.
+Connection is released back to the pool after the promise produced by the function supplied to `connect()` method is resolved. If the promise is rejected, then the connection is closed, because the function can leave it in any state.
 
 Read: [Protecting against unsafe connection handling](#protecting-against-unsafe-connection-handling).
 
@@ -894,7 +925,7 @@ The `DatabasePool` extends `DatabasePoolEventEmitter` and exposes the following 
 - `error`: `(error: SlonikError) => void` – emitted when a query (including `stream`) fails with a [`SlonikError`](#error-handling). Errors thrown by your own code (e.g. a type parser, an interceptor or a stream handler) are not emitted.
 
 ```ts
-import { createPool, type DatabasePoolEventEmitter } from "slonik";
+import { createPool } from "slonik";
 import { createPgDriverFactory } from "@slonik/pg-driver";
 
 const pool = await createPool("postgres://localhost", {
@@ -923,7 +954,7 @@ As the name suggests, [`pg-promise`](https://github.com/vitaly-t/pg-promise) was
 The primary difference between Slonik and `pg-promise`:
 
 - Slonik does not allow to execute raw text queries. Slonik queries can only be constructed using [`sql` tagged template literals](#tagged-template-literals). This design [protects against unsafe value interpolation](#protecting-against-unsafe-value-interpolation).
-- Slonik implements [interceptor API](#interceptors) (middleware). Middlewares allow to modify connection handling, override queries and modify the query results. Example Slonik interceptors include [field name transformation](https://github.com/gajus/slonik-interceptor-field-name-transformation), [query normalization](https://github.com/gajus/slonik-interceptor-query-normalisation) and [query benchmarking](https://github.com/gajus/slonik-interceptor-query-benchmarking).
+- Slonik implements [interceptor API](#interceptors) (middleware). Middlewares allow to modify connection handling, override queries and modify the query results. Example Slonik interceptors include [field name transformation](./packages/slonik-interceptor-field-name-transformation), [query cache](./packages/slonik-interceptor-query-cache) and [query logging](./packages/slonik-interceptor-query-logging).
 
 > [!NOTE]
 > Author of `pg-promise` has [objected to the above claims](https://github.com/gajus/slonik/issues/122). I have removed a difference that was clearly wrong. I maintain that the above two differences remain valid differences: even though `pg-promise` might have substitute functionality for variable interpolation and interceptors, it implements them in a way that does not provide the same benefits that Slonik provides, namely: guaranteed security and support for extending library functionality using multiple plugins.
@@ -934,7 +965,7 @@ Other differences are primarily in how the equivalent features are implemented, 
 | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Custom type formatting](https://github.com/vitaly-t/pg-promise#custom-type-formatting). | Not available in Slonik. The current proposal is to create an interceptor that would have access to the [query fragment constructor](https://github.com/gajus/slonik/issues/21). |
 | [formatting filters](https://github.com/vitaly-t/pg-promise#nested-named-parameters)     | Slonik tagged template [value expressions](https://github.com/gajus/slonik#value-placeholders) to construct query fragments and bind parameter values.                           |
-| [Query files](https://github.com/vitaly-t/pg-promise#query-files).                       | Use [`slonik-sql-tag-raw`](https://github.com/gajus/slonik-sql-tag-raw).                                                                                                         |
+| [Query files](https://github.com/vitaly-t/pg-promise#query-files).                       | Use [`slonik-sql-tag-raw`](./packages/slonik-sql-tag-raw).                                                                                                                       |
 | [Tasks](https://github.com/vitaly-t/pg-promise#tasks).                                   | Use [`pool.connect`](https://github.com/gajus/slonik#create-connection).                                                                                                         |
 | Configurable transactions.                                                               | Use the [options of `transaction`](https://github.com/gajus/slonik#transaction-modes).                                                                                           |
 | Events.                                                                                  | Use [interceptors](https://github.com/gajus/slonik#interceptors).                                                                                                                |
@@ -961,12 +992,14 @@ type DriverTypeParser<T = unknown> = {
 Example:
 
 ```ts
-{
-  name: 'int8',
+import { type DriverTypeParser } from "slonik";
+
+const int8TypeParser: DriverTypeParser<number> = {
+  name: "int8",
   parse: (value) => {
-    return parseInt(value, 10);
-  }
-}
+    return Number.parseInt(value, 10);
+  },
+};
 ```
 
 > [!NOTE]
@@ -989,8 +1022,8 @@ Read: [Default type parsers](#default-type-parsers).
 | Type name     | Implementation                                            | Factory function name                   |
 | ------------- | --------------------------------------------------------- | --------------------------------------- |
 | `date`        | Produces a literal date as a string (format: YYYY-MM-DD). | `createDateTypeParser`                  |
-| `int8`        | Produces an integer.                                      | `createBigintTypeParser`                |
-| `interval`    | Produces interval in seconds (integer).                   | `createIntervalTypeParser`              |
+| `int8`        | Produces a `bigint`.                                      | `createBigintTypeParser`                |
+| `interval`    | Produces interval in seconds.                             | `createIntervalTypeParser`              |
 | `numeric`     | Produces a float.                                         | `createNumericTypeParser`               |
 | `timestamp`   | Produces a unix timestamp (in milliseconds).              | `createTimestampTypeParser`             |
 | `timestamptz` | Produces a unix timestamp (in milliseconds).              | `createTimestampWithTimeZoneTypeParser` |
@@ -1074,10 +1107,10 @@ Functionality can be added to Slonik client by adding interceptors (middleware).
 Interceptors are configured using [client configuration](#api), e.g.
 
 ```ts
-import { createPool } from "slonik";
+import { createPool, type Interceptor } from "slonik";
 import { createPgDriverFactory } from "@slonik/pg-driver";
 
-const interceptors = [];
+const interceptors: Interceptor[] = [];
 
 const connection = await createPool("postgres://", {
   driverFactory: createPgDriverFactory(),
@@ -1152,7 +1185,7 @@ type Interceptor = {
 
 > [!IMPORTANT]
 > `name` is the only required property. Every interceptor must declare one – it identifies the
-> interceptor in logs and in OpenTelemetry spans.
+> interceptor in [OpenTelemetry spans](#tracing).
 
 For a given connection attempt, Slonik reuses the same context object across
 `beforePoolConnection`, `afterPoolConnection`, and `beforePoolConnectionRelease`.
@@ -1162,10 +1195,12 @@ For a given connection attempt, Slonik reuses the same context object across
 Executed after a connection is acquired from the connection pool (or a new connection is created), e.g.
 
 ```ts
+import { createPool } from "slonik";
+
 const pool = await createPool("postgres://");
 
 // Interceptor is executed here. ↓
-pool.connect();
+await pool.connect(async () => {});
 ```
 
 #### <code>afterQueryExecution</code>
@@ -1206,6 +1241,8 @@ This function can optionally return a pool to another database, causing a connec
 Executed before connection is released back to the connection pool, e.g.
 
 ```ts
+import { createPool } from "slonik";
+
 const pool = await createPool("postgres://");
 
 pool.connect(async () => {
@@ -1255,15 +1292,13 @@ against a schema without blocking the event loop. This is the method used by the
 
 ### Community interceptors
 
-| Name                                                                                                                    | Description                                 |
-| ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| [`slonik-interceptor-field-name-transformation`](https://github.com/gajus/slonik-interceptor-field-name-transformation) | Transforms Slonik query result field names. |
-| [`slonik-interceptor-query-benchmarking`](https://github.com/gajus/slonik-interceptor-query-benchmarking)               | Benchmarks Slonik queries.                  |
-| [`slonik-interceptor-query-cache`](https://github.com/gajus/slonik-interceptor-query-cache)                             | Caches Slonik queries.                      |
-| [`slonik-interceptor-query-logging`](https://github.com/gajus/slonik-interceptor-query-logging)                         | Logs Slonik queries.                        |
-| [`slonik-interceptor-query-normalisation`](https://github.com/gajus/slonik-interceptor-query-normalisation)             | Normalises Slonik queries.                  |
-
-Check out [`slonik-interceptor-preset`](https://github.com/gajus/slonik-interceptor-preset) for an opinionated collection of interceptors.
+| Name                                                                                                        | Description                                       |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| [`slonik-interceptor-field-name-transformation`](./packages/slonik-interceptor-field-name-transformation)   | Transforms Slonik query result field names.       |
+| [`slonik-interceptor-query-benchmarking`](https://github.com/gajus/slonik-interceptor-query-benchmarking)   | Benchmarks Slonik queries. Written for Slonik 22. |
+| [`slonik-interceptor-query-cache`](./packages/slonik-interceptor-query-cache)                               | Caches Slonik queries.                            |
+| [`slonik-interceptor-query-logging`](./packages/slonik-interceptor-query-logging)                           | Logs Slonik queries.                              |
+| [`slonik-interceptor-query-normalisation`](https://github.com/gajus/slonik-interceptor-query-normalisation) | Normalises Slonik queries. Written for Slonik 22. |
 
 ## Recipes
 
@@ -1306,6 +1341,8 @@ The first option is self-explanatory to implement, but this recipe demonstrates 
 > - This particular implementation does not handle [`SELECT INTO`](https://www.postgresql.org/docs/current/sql-selectinto.html).
 
 ```ts
+import { createPool } from "slonik";
+
 const readOnlyPool = await createPool("postgres://read-only");
 
 const pool = await createPool("postgres://main", {
@@ -1340,7 +1377,7 @@ const pool = await createPool("postgres://main", {
 pool.query(sql.typeAlias("id")`SELECT 1 AS id`);
 
 // This query will use `postgres://main` connection.
-pool.query(sql.typeAlias("id")`UPDATE 1 AS id`);
+pool.query(sql.typeAlias("id")`UPDATE foo SET bar = 1 RETURNING id`);
 ```
 
 ### Building Utility Statements
@@ -1388,8 +1425,22 @@ Slonik integrates [zod](https://github.com/colinhacks/zod) to provide runtime qu
 
 Validating queries requires to:
 
-1. Add a [result parser interceptor](#result-parser-interceptor) during slonik initiialization
+1. Add a [result parser interceptor](#result-parser-interceptor) during slonik initialization
 1. For every query define a Zod [object](https://github.com/colinhacks/zod#objects) and pass it to `sql.type` tagged template ([see below](#example-use-of-sqltype))
+
+> [!NOTE]
+> The documentation uses Zod, but `sql.type` accepts any schema that implements [Standard Schema](https://standardschema.dev/), e.g. a schema created using [Valibot](https://valibot.dev/) or [ArkType](https://arktype.io/):
+>
+> ```ts
+> import * as v from "valibot";
+>
+> const Person = v.object({
+>   id: v.number(),
+>   name: v.string(),
+> });
+>
+> await pool.any(sql.type(Person)`SELECT id, name FROM person`);
+> ```
 
 ### Motivation
 
@@ -1418,7 +1469,7 @@ const createResultParserInterceptor = (): Interceptor => {
     // You can even combine the two – use `afterQueryExecution` to validate results, and (conditionally)
     // transform results as needed in `transformRowAsync`.
     transformRowAsync: async (executionContext, actualQuery, row) => {
-      const { log, resultParser } = executionContext;
+      const { resultParser } = executionContext;
 
       if (!resultParser) {
         return row;
@@ -1531,18 +1582,20 @@ If query produces a row that does not satisfy zod object, then `SchemaValidation
 - `row` – row data that did not satisfy the schema.
 - `issues` – array of unmet expectations.
 
-Whenever this error occurs, the same information is also included in the [logs](#logging).
-
 In most cases, you shouldn't attempt to handle these errors at individual query level – allow to propagate to the top of the application and fix the issue when you become aware of it.
 
 However, in cases such as dealing with unstructured data, it might be useful to handle these errors at a query level, e.g.
 
 ```ts
 import { SchemaValidationError } from "slonik";
+
 try {
+  await pool.any(personQuery);
 } catch (error) {
   if (error instanceof SchemaValidationError) {
-    // Handle scheme validation error
+    // Handle schema validation error.
+  } else {
+    throw error;
   }
 }
 ```
@@ -1552,16 +1605,19 @@ try {
 You can infer the TypeScript type of the query result. There are couple of ways of doing it:
 
 ```ts
-// Infer using StandardSchemaV1.<typeof yourSchema>
+import { z } from "zod";
+
+// Infer from the schema
 // https://github.com/colinhacks/zod#type-inference
-type Person = StandardSchemaV1.InferOutput<typeof personObject>;
-// from sql tagged template `parser` property
-type Person = StandardSchemaV1.InferOutput<personQuery.parser>;
+type Person = z.infer<typeof personObject>;
+
+// Infer from the `parser` property of the query
+type PersonRow = z.infer<(typeof personQuery)["parser"]>;
 ```
 
 ### Transforming results
 
-Using zod [transform](https://github.com/colinhacks/zod#transform) you can refine the result shape and its type, e.g.
+Using zod [transform](https://github.com/colinhacks/zod#transform) you can refine the result shape and its type (this requires the [result parser interceptor](#result-parser-interceptor)), e.g.
 
 ```ts
 const coordinatesType = z.string().transform((subject) => {
@@ -1577,18 +1633,12 @@ const zodObject = z.object({
   foo: coordinatesType,
 });
 
-const query = sql.type(zodObject)`SELECT '1,2' as foo`;
+const result = await pool.one(sql.type(zodObject)`SELECT '1,2' AS foo`);
 
-const result = await pool.one(query);
+// `result` type is `{ foo: { x: number; y: number } }`
 
-expectTypeOf(result).toMatchTypeOf<{ foo: { x: number; y: number } }>();
-
-t.deepEqual(result, {
-  foo: {
-    x: 1,
-    y: 2,
-  },
-});
+result;
+// { foo: { x: 1, y: 2 } }
 ```
 
 ## <code>sql</code> tag
@@ -1596,7 +1646,7 @@ t.deepEqual(result, {
 `sql` tag serves two purposes:
 
 - It is used to construct queries with bound parameter values (see [Value placeholders](#value-placeholders)).
-- It used to generate dynamic query fragments (see [Query building](#query-building)).
+- It is used to generate dynamic query fragments (see [Query building](#query-building)).
 
 `sql` tag can be imported from Slonik package:
 
@@ -1621,6 +1671,9 @@ You can create a `sql` tag with a predefined set of Zod type aliases that can be
 Slonik documentation assumes that these type aliases are defined:
 
 ```ts
+import { createSqlTag } from "slonik";
+import { z } from "zod";
+
 const sql = createSqlTag({
   typeAliases: {
     // `foo` is a documentation specific example
@@ -1662,8 +1715,6 @@ See [runtime validation](#runtime-validation).
 Slonik query methods can only be executed using `sql` [tagged template literal](https://developer.mozilla.org/en/docs/Web/JavaScript/Reference/Template_literals#Tagged_template_literals), e.g.
 
 ```ts
-import { sql } from "slonik";
-
 connection.query(sql.typeAlias("id")`
   SELECT 1 AS id
   FROM foo
@@ -1689,6 +1740,8 @@ The interpolated values can be strings, numbers, booleans, bigints, `null` and S
 Query methods only accept queries constructed using the `sql` tagged template literal, so TypeScript rejects a manually constructed query, e.g.
 
 ```ts
+// This is not valid Slonik API
+
 const query = {
   sql: "SELECT 1 AS id FROM foo WHERE bar = $1",
   values: ["baz"],
@@ -1727,6 +1780,9 @@ Produces:
 Queries are built using methods of the `sql` tagged template literal.
 
 If this is your first time using Slonik, read [Dynamically generating SQL queries using Node.js](https://dev.to/gajus/dynamically-generating-sql-queries-using-node-js-2c1g).
+
+> [!NOTE]
+> The article was written in 2019. Some of the methods that it uses have been renamed or removed since then, e.g. `` sql`…` `` is now `` sql.fragment`…` `` (for a fragment) or `` sql.type(…)`…` `` (for a query). The methods that are described below are up to date.
 
 ### <code>sql.and</code>
 
@@ -1800,7 +1856,7 @@ Produces:
 
 ```ts
 {
-  sql: 'SELECT $1::"int4"[]',
+  sql: 'SELECT ($1::"int4"[]) AS id',
   values: [
     [
       1,
@@ -1825,7 +1881,7 @@ Produces:
 
 ```ts
 {
-  sql: 'SELECT $1::int[]',
+  sql: 'SELECT ($1::int[]) AS id',
   values: [
     [
       1,
@@ -1903,7 +1959,7 @@ Produces:
 ### <code>sql.date</code>
 
 ```ts
-(date: Date | TemporalPlainDate) => DateSqlToken;
+(date: Date | Temporal.PlainDate) => DateSqlToken;
 ```
 
 Inserts a date, e.g.
@@ -1997,7 +2053,7 @@ Produces:
 
 ```ts
 {
-  sql: 'SELECT 1 FROM "bar"."baz"',
+  sql: 'SELECT 1 AS id FROM "bar"."baz"',
   values: []
 }
 ```
@@ -2005,7 +2061,7 @@ Produces:
 ### <code>sql.interval</code>
 
 ```ts
-(interval: IntervalInput | TemporalDuration) => IntervalSqlToken;
+(interval: IntervalInput | Temporal.Duration) => IntervalSqlToken;
 
 type IntervalInput = {
   days?: number;
@@ -2031,7 +2087,7 @@ Produces:
 
 ```ts
 {
-  sql: 'SELECT make_interval("days" => $1)',
+  sql: 'SELECT 1 AS id FROM make_interval(days => $1)',
   values: [
     3
   ]
@@ -2147,7 +2203,7 @@ Produces:
 
 ```ts
 {
-  sql: 'SELECT $1::json',
+  sql: 'SELECT ($1::json)',
   values: [
     '[1,2,3]'
   ]
@@ -2193,7 +2249,7 @@ Produces:
 
 ```ts
 {
-  sql: 'SELECT $1::jsonb',
+  sql: 'SELECT ($1::jsonb)',
   values: [
     '[1,2,3]'
   ]
@@ -2285,14 +2341,15 @@ Produces:
 
 ```ts
 {
-  sql: "CREATE USER \"foo\" WITH PASSWORD 'bar'";
+  sql: `CREATE USER "foo" WITH PASSWORD 'bar'`,
+  values: []
 }
 ```
 
 ### <code>sql.timestamp</code>
 
 ```ts
-(date: Date | TemporalInstant) => TimestampSqlToken;
+(date: Date | Temporal.Instant | Temporal.ZonedDateTime) => TimestampSqlToken;
 ```
 
 Inserts a timestamp, e.g.
@@ -2446,7 +2503,7 @@ Produces:
 (template: TemplateStringsArray, ...values: ValueExpression[]) => QuerySqlToken;
 ```
 
-Creates a query with Zod `any` type. The result of such a query has TypeScript type `any`.
+Creates a query with Zod `unknown` type. The result of such a query has TypeScript type `unknown`.
 
 ```ts
 const result = await connection.one(sql.unsafe`
@@ -2454,12 +2511,12 @@ const result = await connection.one(sql.unsafe`
   FROM bar
 `);
 
-// `result` type is `any`
+// `result` type is `unknown`
 ```
 
-`sql.unsafe` is effectively a shortcut to `sql.type(z.any())`.
+`sql.unsafe` is effectively a shortcut to `sql.type(z.unknown())`.
 
-`sql.unsafe` is as a convenience method for development. Your production code must not use `sql.unsafe`. Instead,
+`sql.unsafe` is a convenience method for development. Your production code must not use `sql.unsafe`. Instead,
 
 - Use `sql.type` to type the query result
 - Use `sql.typeAlias` to alias an existing type
@@ -2649,7 +2706,7 @@ Every query method accepts options that apply only to that query:
 - `statementTimeout` – timeout (in milliseconds) after which database is instructed to abort the query. Overrides [`statementTimeout`](#default-timeouts) of the pool. Use `'DISABLE_TIMEOUT'` constant to disable the timeout.
 
 ```ts
-const rows = await pool.any(sql.typeAlias("report")`SELECT * FROM generate_report()`, {
+const rows = await pool.any(sql.unsafe`SELECT * FROM generate_report()`, {
   signal: request.signal,
   statementTimeout: 600_000,
 });
@@ -2672,7 +2729,7 @@ When the signal is aborted, the query fails with [`StatementCancelledError`](#ha
 This makes it possible to stop queries whose result is no longer needed (e.g. because the user closed the page), and to limit the total time that a query takes. `statementTimeout` does not include the time that the query waits for a connection. `AbortSignal.timeout()` does, e.g.
 
 ```ts
-await pool.any(sql.typeAlias("product")`SELECT * FROM search_products(${term})`, {
+await pool.any(sql.unsafe`SELECT * FROM search_products(${term})`, {
   signal: AbortSignal.any([request.signal, AbortSignal.timeout(5_000)]),
 });
 ```
@@ -2822,7 +2879,7 @@ const foo = await connection.oneFirst(sql.typeAlias("foo")`SELECT foo`);
 
 ### <code>query</code>
 
-API and the result shape are equivalent to [`pg#query`](https://github.com/brianc/node-postgres).
+Returns the result of the query, i.e. the rows and what the database reports about them, e.g. `rowCount`.
 
 Example:
 
@@ -2831,14 +2888,20 @@ await connection.query(sql.typeAlias("foo")`SELECT foo`);
 
 // {
 //   command: 'SELECT',
-//   fields: [],
+//   fields: [
+//     {
+//       dataTypeId: 25,
+//       name: 'foo'
+//     }
+//   ],
 //   notices: [],
 //   rowCount: 1,
 //   rows: [
 //     {
 //       foo: 'bar'
 //     }
-//   ]
+//   ],
+//   type: 'QueryResult'
 // }
 ```
 
@@ -2895,7 +2958,7 @@ await connection.stream(sql.typeAlias("foo")`SELECT foo`, (stream) => {
     //   fields: [
     //     {
     //       name: 'foo',
-    //       dataTypeId: 23,
+    //       dataTypeId: 25,
     //     }
     //   ]
     // }
@@ -2916,7 +2979,7 @@ await connection.stream(sql.typeAlias("foo")`SELECT foo`, async (stream) => {
     //   fields: [
     //     {
     //       name: 'foo',
-    //       dataTypeId: 23,
+    //       dataTypeId: 25,
     //     }
     //   ]
     // }
@@ -2944,7 +3007,7 @@ await connection.stream(
 
 ### <code>transaction</code>
 
-`transaction` method is used wrap execution of queries in `START TRANSACTION` and `COMMIT` or `ROLLBACK`. `COMMIT` is called if the transaction handler returns a promise that resolves; `ROLLBACK` is called otherwise.
+`transaction` method is used to wrap execution of queries in `START TRANSACTION` and `COMMIT` or `ROLLBACK`. `COMMIT` is called if the transaction handler returns a promise that resolves; `ROLLBACK` is called otherwise.
 
 `transaction` method can be used together with `createPool` method. When used to create a transaction from an instance of a pool, a new connection is allocated for the duration of the transaction.
 
@@ -3010,7 +3073,7 @@ INSERT INTO qux (quux) VALUES ('corge');
 COMMIT;
 ```
 
-Slonik automatically rollsback to the last savepoint if a query belonging to a transaction results in an error, e.g.
+Slonik automatically rolls back to the last savepoint if a query belonging to a transaction results in an error, e.g.
 
 ```ts
 await connection.transaction(async (t1) => {
@@ -3037,7 +3100,7 @@ ROLLBACK TO SAVEPOINT slonik_savepoint_1;
 COMMIT;
 ```
 
-If error is unhandled, then the entire transaction is rolledback, e.g.
+If error is unhandled, then the entire transaction is rolled back, e.g.
 
 ```ts
 await connection.transaction(async (t1) => {
@@ -3121,7 +3184,7 @@ await connection.transaction(async (transactionConnection) => {
 
 - **`commit`** - Emitted when a top-level transaction (depth = 0) commits successfully
   - Parameters: `(event: {transactionId: string, transactionDepth: number})`
-- **`rollback`** - Emitted when any transaction rolls back due to an error
+- **`rollback`** - Emitted when a top-level transaction (depth = 0) rolls back due to an error
   - Parameters: `(event: {transactionId: string, transactionDepth: number, error: Error})`
 - **`savepoint`** - Emitted when a nested transaction creates a savepoint (depth > 0)
   - Parameters: `(event: {transactionId: string, transactionDepth: number})`
@@ -3245,9 +3308,11 @@ If you require to extract meta-data about a specific type of error (e.g. constra
 
 `BackendTerminatedError` is thrown when the backend is terminated by the user, i.e. [`pg_terminate_backend`](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-SIGNAL).
 
-`BackendTerminatedError` must be handled at the connection level, i.e.
+`BackendTerminatedError` must be handled at the connection level, because the connection cannot be used after it, i.e.
 
 ```ts
+import { BackendTerminatedError } from "slonik";
+
 await pool.connect(async (connection0) => {
   try {
     await pool.connect(async (connection1) => {
@@ -3256,14 +3321,10 @@ await pool.connect(async (connection0) => {
       );
 
       setTimeout(() => {
-        connection0.query(sql.typeAlias("void")`SELECT pg_cancel_backend(${backendProcessId})`);
+        connection0.query(sql.typeAlias("void")`SELECT pg_terminate_backend(${backendProcessId})`);
       }, 2000);
 
-      try {
-        await connection1.query(sql.typeAlias("void")`SELECT pg_sleep(30)`);
-      } catch (error) {
-        // This code will not be executed.
-      }
+      await connection1.query(sql.typeAlias("void")`SELECT pg_sleep(30)`);
     });
   } catch (error) {
     if (error instanceof BackendTerminatedError) {
@@ -3319,7 +3380,7 @@ try {
   row = await connection.one(sql.typeAlias("foo")`SELECT foo`);
 } catch (error) {
   if (error instanceof DataIntegrityError) {
-    console.error("There is more than one row matching the select criteria.");
+    console.error("There is not exactly one row matching the select criteria.");
   } else {
     throw error;
   }
@@ -3334,7 +3395,7 @@ It inherits the `columns`, `constraint`, `table` and `detail` properties describ
 
 ### Handling <code>IntegrityConstraintViolationError</code>
 
-`IntegrityConstraintViolationError` is the base class for the constraint-violation errors – `CheckIntegrityConstraintViolationError`, `ForeignKeyIntegrityConstraintViolationError`, `NotNullIntegrityConstraintViolationError` and `UniqueIntegrityConstraintViolationError`. Catch it to handle any constraint violation, and inspect the following properties to determine what was violated:
+`IntegrityConstraintViolationError` is the base class for the constraint-violation errors – `CheckExclusionConstraintViolationError`, `CheckIntegrityConstraintViolationError`, `ForeignKeyIntegrityConstraintViolationError`, `NotNullIntegrityConstraintViolationError` and `UniqueIntegrityConstraintViolationError`. Catch it to handle any constraint violation, and inspect the following properties to determine what was violated:
 
 - `columns: readonly string[]` – the column(s) named in the violation. Prefer branching on these over the physical index name (`constraint`), which is an implementation detail that can change. PostgreSQL only reports the column(s) of a unique or foreign key violation inside `detail`, so Slonik parses them out for you. Expression and partial index columns are not extracted; in that case `columns` is empty – fall back to `constraint` or `detail`.
 - `constraint: null | string` – the name of the violated constraint (or index).
@@ -3418,6 +3479,8 @@ try {
 It should be safe to use the same connection if `StatementCancelledError` is handled, e.g.
 
 ```ts
+import { StatementCancelledError } from "slonik";
+
 await pool.connect(async (connection0) => {
   await pool.connect(async (connection1) => {
     const backendProcessId = await connection1.oneFirst(
@@ -3464,7 +3527,7 @@ My personal preference is to use [Flyway](https://flywaydb.org/) – it is a ro
 The Slonik community has also shared their successes with these Node.js frameworks:
 
 - [`node-pg-migrate`](https://github.com/salsita/node-pg-migrate)
-- [`@slonik/migrator`](https://www.npmjs.com/package/@slonik/migrator)
+- [`@slonik/migrator`](https://www.npmjs.com/package/@slonik/migrator) (supports Slonik 27–29)
 
 ## Types
 
@@ -3504,14 +3567,14 @@ Slonik uses [roarr](https://github.com/gajus/roarr) to log queries.
 
 To enable logging, define `ROARR_LOG=true` environment variable.
 
-By default, Slonik logs only connection events, e.g. when connection is created, connection is acquired and notices.
+By default, Slonik logs only problems, e.g. when a connection cannot be established, a query fails or a transaction is rolled back.
 
-Query-level logging can be added using [`slonik-interceptor-query-logging`](https://github.com/gajus/slonik-interceptor-query-logging) interceptor.
+Query-level logging can be added using [`slonik-interceptor-query-logging`](./packages/slonik-interceptor-query-logging) interceptor.
 
 ### Capture stack trace
 
 > [!NOTE]
-> Requires [`slonik-interceptor-query-logging`](https://github.com/gajus/slonik-interceptor-query-logging).
+> Requires [`slonik-interceptor-query-logging`](./packages/slonik-interceptor-query-logging).
 
 Enabling `captureStackTrace` configuration will create a stack trace before invoking the query and include the stack trace in the logs, e.g.
 
@@ -3602,20 +3665,6 @@ Slonik also creates spans that describe how long it takes to acquire a connectio
 > If you also use [`@opentelemetry/instrumentation-pg`](https://www.npmjs.com/package/@opentelemetry/instrumentation-pg), then every query is reported twice, because it creates its own span for every query.
 
 ## Syntax Highlighting
-
-### Atom Syntax Highlighting Plugin
-
-Using [Atom](https://atom.io/) IDE you can leverage the [`language-babel`](https://github.com/gandm/language-babel) package in combination with the [`language-sql`](https://github.com/atom/language-sql) to enable highlighting of the SQL strings in the codebase.
-
-![Syntax highlighting in Atom](./.README/atom-syntax-highlighting.png)
-
-To enable highlighting, you need to:
-
-1. Install `language-babel` and `language-sql` packages.
-1. Configure `language-babel` "JavaScript Tagged Template Literal Grammar Extensions" setting to use `language-sql` to highlight template literals with `sql` tag (configuration value: `sql:source.sql`).
-1. Use [`sql` helper to construct the queries](https://github.com/gajus/slonik#tagged-template-literals).
-
-For more information, refer to the [JavaScript Tagged Template Literal Grammar Extensions](https://github.com/gandm/language-babel#javascript-tagged-template-literal-grammar-extensions) documentation of `language-babel` package.
 
 ### VS Code Syntax Highlighting Extension
 

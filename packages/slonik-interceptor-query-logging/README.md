@@ -16,11 +16,11 @@ import { createQueryLoggingInterceptor } from "slonik-interceptor-query-logging"
 /**
  * @property logValues Dictates whether to include parameter values used to execute the query. (default: true)
  */
-type UserConfigurationType = {|
-  +logValues: boolean
-|};
+type UserConfiguration = {
+  logValues: boolean;
+};
 
-(userConfiguration: UserConfigurationType) => InterceptorType;
+declare function createQueryLoggingInterceptor(userConfiguration?: UserConfiguration): Interceptor;
 ```
 
 ## Example usage
@@ -28,16 +28,16 @@ type UserConfigurationType = {|
 Note: You must export `ROARR_LOG=true` environment variable for logs to be printed. Refer to [Roarr](https://github.com/gajus/roarr) documentation for more information.
 
 ```ts
-import { createPool } from "slonik";
+import { createPool, sql } from "slonik";
 import { createQueryLoggingInterceptor } from "slonik-interceptor-query-logging";
 
 const interceptors = [createQueryLoggingInterceptor()];
 
-const pool = createPool("postgres://", {
+const pool = await createPool("postgres://", {
   interceptors,
 });
 
-await connection.any(sql`
+await pool.any(sql.unsafe`
   SELECT
     id,
     code_alpha_2
@@ -48,58 +48,26 @@ await connection.any(sql`
 Produces log:
 
 ```json
-{"context":{"package":"slonik","poolId":"01D4G1EHYPYX1DZ073G08QEPED","logLevel":30,"processId":769420982,"stats":{"idleConnectionCount":0,"totalConnectionCount":1,"waitingRequestCount":0}},"message":"created a new client connection","sequence":0,"time":1551021590799,"version":"1.0.0"}
-{"context":{"package":"slonik","poolId":"01D4G1EHYPYX1DZ073G08QEPED","logLevel":30,"processId":769420982,"stats":{"idleConnectionCount":0,"totalConnectionCount":1,"waitingRequestCount":0}},"message":"client is checked out from the pool","sequence":1,"time":1551021590801,"version":"1.0.0"}
-{"context":{"package":"slonik","poolId":"01D4G1EHYPYX1DZ073G08QEPED","connectionId":"01D4G1EJ8DZFX79EN8CRE5Z7VS","queryId":"01D4G1EJB9P3SJ3V0SSVRTZ800","logLevel":20,"sql":"SELECT id, code_alpha_2 FROM country","stackTrace":[],"values":[]},"message":"executing query","sequence":2,"time":1551021590890,"version":"1.0.0"}
-{"context":{"package":"slonik","poolId":"01D4G1EHYPYX1DZ073G08QEPED","connectionId":"01D4G1EJ8DZFX79EN8CRE5Z7VS","queryId":"01D4G1EJB9P3SJ3V0SSVRTZ800","logLevel":20,"executionTime":"65ms","rowCount":250},"message":"query execution result","sequence":3,"time":1551021590918,"version":"1.0.0"}
-{"context":{"package":"slonik","poolId":"01D4G1EHYPYX1DZ073G08QEPED","logLevel":30,"processId":769420982,"stats":{"idleConnectionCount":0,"totalConnectionCount":0,"waitingRequestCount":0}},"message":"client connection is closed and removed from the client pool","sequence":4,"time":1551021600922,"version":"1.0.0"}
+{"context":{"package":"slonik","poolId":"1","connectionId":"3","queryId":"4","sql":"SELECT id, code_alpha_2 FROM country","values":[],"logLevel":20},"message":"executing query","sequence":"0","time":1798179334165,"version":"2.0.0"}
+{"context":{"package":"slonik","poolId":"1","connectionId":"3","queryId":"4","executionTime":"1ms","rowCount":250,"logLevel":20},"message":"query execution result","sequence":"1","time":1798179334167,"version":"2.0.0"}
 ```
 
-Use [`roarr-cli`](https://github.com/gajus/roarr-cli) to pretty print the logs.
-
-Using `roarr pretty-print` will produce logs in the following format:
+Use [`@roarr/cli`](https://github.com/gajus/roarr-cli) to pretty-print the logs, e.g. `node index.js | roarr` produces:
 
 ```yaml
-[2019-02-24T15:19:50.799Z] INFO (30) (@slonik): created a new client connection
-poolId:    01D4G1EHYPYX1DZ073G08QEPED
-processId: 769420982
-stats:
-  idleConnectionCount:  0
-  totalConnectionCount: 1
-  waitingRequestCount:  0
-
-[2019-02-24T15:19:50.801Z] INFO (30) (@slonik): client is checked out from the pool
-poolId:    01D4G1EHYPYX1DZ073G08QEPED
-processId: 769420982
-stats:
-  idleConnectionCount:  0
-  totalConnectionCount: 1
-  waitingRequestCount:  0
-
-[2019-02-24T15:19:50.890Z] DEBUG (20) (@slonik): executing query
-poolId:       01D4G1EHYPYX1DZ073G08QEPED
-connectionId: 01D4G1EJ8DZFX79EN8CRE5Z7VS
-queryId:      01D4G1EJB9P3SJ3V0SSVRTZ800
+[06:15:34.278]       debug @slonik: executing query
+poolId:       1
+connectionId: 3
+queryId:      4
 sql:          SELECT id, code_alpha_2 FROM country
-stackTrace:
-  (empty array)
 values:
   (empty array)
-
-[2019-02-24T15:19:50.918Z] DEBUG (20) (@slonik): query execution result
-poolId:        01D4G1EHYPYX1DZ073G08QEPED
-connectionId:  01D4G1EJ8DZFX79EN8CRE5Z7VS
-queryId:       01D4G1EJB9P3SJ3V0SSVRTZ800
-executionTime: 65ms
+[06:15:34.280]   2ms debug @slonik: query execution result
+poolId:        1
+connectionId:  3
+queryId:       4
+executionTime: 2ms
 rowCount:      250
-
-[2019-02-24T15:20:00.922Z] INFO (30) (@slonik): client connection is closed and removed from the client pool
-poolId:    01D4G1EHYPYX1DZ073G08QEPED
-processId: 769420982
-stats:
-  idleConnectionCount:  0
-  totalConnectionCount: 0
-  waitingRequestCount:  0
 ```
 
 ## Logging `auto_explain`
@@ -127,16 +95,23 @@ SET client_min_messages=log;
 This can be configured using `afterPoolConnection` interceptor, e.g.
 
 ```ts
-const pool = createPool("postgres://localhost", {
+import { createPool } from "slonik";
+import { createQueryLoggingInterceptor } from "slonik-interceptor-query-logging";
+
+const pool = await createPool("postgres://localhost", {
   interceptors: [
+    createQueryLoggingInterceptor(),
     {
-      afterPoolConnection: async (connection) => {
-        await connection.query(sql`LOAD 'auto_explain'`);
-        await connection.query(sql`SET auto_explain.log_analyze=true`);
-        await connection.query(sql`SET auto_explain.log_format=json`);
-        await connection.query(sql`SET auto_explain.log_min_duration=0`);
-        await connection.query(sql`SET auto_explain.log_timing=true`);
-        await connection.query(sql`SET client_min_messages=log`);
+      name: "auto-explain",
+      afterPoolConnection: async (context, connection) => {
+        await connection.query(sql.unsafe`LOAD 'auto_explain'`);
+        await connection.query(sql.unsafe`SET auto_explain.log_analyze=true`);
+        await connection.query(sql.unsafe`SET auto_explain.log_format=json`);
+        await connection.query(sql.unsafe`SET auto_explain.log_min_duration=0`);
+        await connection.query(sql.unsafe`SET auto_explain.log_timing=true`);
+        await connection.query(sql.unsafe`SET client_min_messages=log`);
+
+        return null;
       },
     },
   ],
@@ -146,37 +121,40 @@ const pool = createPool("postgres://localhost", {
 Slonik logging interceptor recognises and parses the `auto_explain` JSON message e.g.
 
 ```yaml
-[2018-12-31T21:15:21.010Z] INFO (30) (@slonik): notice message
-notice:
-  level:   notice
-  message:
-    Query Text: SELECT count(*) FROM actor
-    Plan:
-      Node Type:           Aggregate
-      Strategy:            Plain
-      Partial Mode:        Simple
-      Parallel Aware:      false
-      Startup Cost:        4051.33
-      Total Cost:          4051.34
-      Plan Rows:           1
-      Plan Width:          8
-      Actual Startup Time: 26.791
-      Actual Total Time:   26.791
-      Actual Rows:         1
-      Actual Loops:        1
-      Plans:
-        -
-          Node Type:           Seq Scan
-          Parent Relationship: Outer
-          Parallel Aware:      false
-          Relation Name:       actor
-          Alias:               actor
-          Startup Cost:        0
-          Total Cost:          3561.86
-          Plan Rows:           195786
-          Plan Width:          0
-          Actual Startup Time: 0.132
-          Actual Total Time:   15.29
-          Actual Rows:         195786
-          Actual Loops:        1
+[06:15:34.394]   1ms info  @slonik: auto explain
+poolId:       1
+connectionId: 3
+queryId:      a
+autoExplain:
+  Query Text: SELECT count(*) FROM country
+  Plan:
+    Node Type:           Aggregate
+    Strategy:            Plain
+    Partial Mode:        Simple
+    Parallel Aware:      false
+    Async Capable:       false
+    Startup Cost:        5.12
+    Total Cost:          5.13
+    Plan Rows:           1
+    Plan Width:          8
+    Actual Startup Time: 0.018
+    Actual Total Time:   0.018
+    Actual Rows:         1
+    Actual Loops:        1
+    Plans:
+      -
+        Node Type:           Seq Scan
+        Parent Relationship: Outer
+        Parallel Aware:      false
+        Async Capable:       false
+        Relation Name:       country
+        Alias:               country
+        Startup Cost:        0
+        Total Cost:          4.5
+        Plan Rows:           250
+        Plan Width:          0
+        Actual Startup Time: 0.004
+        Actual Total Time:   0.011
+        Actual Rows:         250
+        Actual Loops:        1
 ```

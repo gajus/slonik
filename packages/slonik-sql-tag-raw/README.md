@@ -8,27 +8,24 @@
 
 ## Warning
 
-There are no known use cases for generating queries using `raw` that aren't covered by nesting bound `sql` expressions or by one of the other existing [query building methods](#slonik-query-building). `raw` exists only as a mechanism to execute externally stored _static_ queries (e.g. queries stored in files).
+There are no known use cases for generating queries using `raw` that aren't covered by nesting bound `sql` expressions or by one of the other existing [query building methods](https://github.com/gajus/slonik#query-building). `raw` exists only as a mechanism to execute externally stored _static_ queries (e.g. queries stored in files).
 
 ## Usage
 
-```js
+```ts
 import { raw } from "slonik-sql-tag-raw";
 ```
 
 ### `raw`
 
-```js
-(
-  sql: string,
-  values?: $ReadOnlyArray<PrimitiveValueExpressionType>
-) => RawSqlTokenType;
-
+```ts
+(sql: string, values?: Record<string, ValueExpression> | readonly ValueExpression[]) =>
+  FragmentSqlToken;
 ```
 
 Raw/ dynamic SQL can be inlined using `raw`, e.g.
 
-```js
+```ts
 sql.unsafe`
   SELECT 1
   FROM ${raw('"bar"')}
@@ -37,17 +34,16 @@ sql.unsafe`
 
 Produces:
 
-```js
+```ts
 {
   sql: 'SELECT 1 FROM "bar"',
   values: []
 }
-
 ```
 
 The second parameter of the `raw` can be used to bind [positional parameter](https://www.postgresql.org/docs/current/sql-expressions.html#SQL-EXPRESSIONS-PARAMETERS-POSITIONAL) values, e.g.
 
-```js
+```ts
 sql.unsafe`
   SELECT ${raw("$1", [1])}
 `;
@@ -55,21 +51,20 @@ sql.unsafe`
 
 Produces:
 
-```js
+```ts
 {
   sql: 'SELECT $1',
   values: [
     1
   ]
 }
-
 ```
 
 #### Named parameters
 
 `raw` supports named parameters, e.g.
 
-```js
+```ts
 sql.unsafe`
   SELECT ${raw(":foo, :bar", { bar: "BAR", foo: "FOO" })}
 `;
@@ -77,7 +72,7 @@ sql.unsafe`
 
 Produces:
 
-```js
+```ts
 {
   sql: 'SELECT $1, $2',
   values: [
@@ -85,7 +80,6 @@ Produces:
     'BAR'
   ]
 }
-
 ```
 
 The name of a parameter starts with a lower-case letter or an underscore, and can contain letters, digits and underscores, e.g. `:userId`, `:user_id` and `:address1`. A reference is recognised only at the start of the query, or after a white space, a comma or an opening parenthesis (the regex is `/(?:^|[\s(,]):([_a-z]\w*)/g`).

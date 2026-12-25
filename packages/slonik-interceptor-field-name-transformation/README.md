@@ -11,7 +11,7 @@ Transforms [Slonik](https://github.com/gajus/slonik) query result field names in
 This interceptor removes the necessity to alias field names, e.g.
 
 ```ts
-connection.any(sql`
+connection.any(sql.unsafe`
   SELECT
     id,
     full_name "fullName"
@@ -36,17 +36,19 @@ You can configure which fields should be transformed by providing a `test` funct
  * @property test Tests whether the field should be formatted.
  * All fields that pass this test will have their names converted to camelCase.
  */
-type ConfigurationType = {
-  test: (field: FieldType) => boolean;
+type Configuration = {
+  test: (field: Field) => boolean;
 };
 
-(configuration: ConfigurationType) => InterceptorType;
+declare function createFieldNameTransformationInterceptor(
+  configuration: Configuration,
+): Interceptor;
 ```
 
 ## Example usage
 
 ```ts
-import { createPool } from "slonik";
+import { createPool, sql } from "slonik";
 import { createFieldNameTransformationInterceptor } from "slonik-interceptor-field-name-transformation";
 
 const interceptors = [
@@ -57,11 +59,11 @@ const interceptors = [
   }),
 ];
 
-const connection = createPool("postgres://", {
+const pool = await createPool("postgres://", {
   interceptors,
 });
 
-connection.any(sql`
+await pool.any(sql.unsafe`
   SELECT
     id,
     full_name,

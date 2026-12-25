@@ -116,7 +116,6 @@ on:
       - ".lintstagedrc.js"
       - ".mergify.yml"
       - ".nvmrc"
-      - "README.md"
     types:
       - opened
       - synchronize

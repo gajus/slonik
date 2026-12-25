@@ -26,8 +26,9 @@
   "types": "./dist/index.d.ts",
   "scripts": {
     "build": "rm -fr ./dist && tsc --project ./tsconfig.json",
-    "lint": "npm run lint:cspell && npm run lint:tsc",
+    "lint": "npm run lint:cspell && npm run lint:readme && npm run lint:tsc",
     "lint:cspell": "cspell . --no-progress --gitignore",
+    "lint:readme": "node scripts/lint-readme.js",
     "lint:tsc": "tsc --noEmit",
     "test": "ava --verbose --serial"
   },
