@@ -35,7 +35,6 @@ import {
 } from "@slonik/errors";
 import type { PrimitiveValueExpression, QuerySqlToken } from "@slonik/sql-tag";
 import { generateUid } from "@slonik/utilities";
-import PQueue from "p-queue";
 import { serializeError } from "serialize-error";
 
 export type IntegrityValidation = {
@@ -52,6 +51,8 @@ export type IntegrityValidation = {
 };
 
 const tracer = trace.getTracer("slonik.interceptors");
+
+const ROW_TRANSFORM_CONCURRENCY = 10;
 
 export type ExecutionRoutine = (
   connection: ConnectionPoolClient,
@@ -695,33 +696,45 @@ const executeQueryInternal = async (
       let transformedRows: QueryResultRow[];
 
       const processRowsAsync = async (): Promise<QueryResultRow[]> => {
-        const queue = new PQueue({ concurrency: 10 });
         const results: QueryResultRow[] = [];
-        let firstError: unknown;
+        let failure: undefined | { error: unknown };
+        let nextIndex = 0;
 
-        for (let i = 0; i < rows.length; i++) {
-          void queue
-            .add(async () => {
+        const processRemainingRows = async () => {
+          while (!failure && nextIndex < rows.length) {
+            const index = nextIndex++;
+
+            try {
               // Yield to the macrotask queue periodically so parallel queries
               // can interleave their row processing instead of monopolizing the event loop.
-              if (i > 0 && i % 100 === 0) {
+              if (index > 0 && index % 100 === 0) {
                 await setImmediate();
+
+                if (failure) {
+                  return;
+                }
               }
 
-              results[i] = await transformRowAsync(executionContext, actualQuery, rows[i], fields);
-            })
-            .catch((error) => {
-              if (!firstError) {
-                firstError = error;
-                queue.clear();
-              }
-            });
-        }
+              results[index] = await transformRowAsync(
+                executionContext,
+                actualQuery,
+                rows[index],
+                fields,
+              );
+            } catch (error) {
+              failure ??= { error };
+            }
+          }
+        };
 
-        await queue.onIdle();
+        await Promise.all(
+          Array.from({ length: Math.min(ROW_TRANSFORM_CONCURRENCY, rows.length) }, () =>
+            processRemainingRows(),
+          ),
+        );
 
-        if (firstError) {
-          throw firstError;
+        if (failure) {
+          throw failure.error;
         }
 
         return results;
