@@ -17,10 +17,13 @@ import type {
   StreamResult,
 } from "../types.js";
 import { assertTimeout } from "./assertTimeout.js";
+import { getDatabaseAttributes } from "./getDatabaseAttributes.js";
+import { getErrorAttributes } from "./getErrorAttributes.js";
 import { getStackTrace } from "./getStackTrace.js";
 import { identifyFailedQuery } from "./identifyFailedQuery.js";
 import { waitUnlessCancelled } from "./waitUnlessCancelled.js";
-import { SpanStatusCode, trace } from "@opentelemetry/api";
+import type { Span } from "@opentelemetry/api";
+import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import type { DriverNotice, DriverTypeParser } from "@slonik/driver";
 import {
   BackendTerminatedError,
@@ -155,6 +158,7 @@ const executeQueryInternal = async (
   stream: boolean = false,
   queryOptions?: QueryOptions,
   endQuery?: (error?: Error) => void,
+  span?: Span,
 ): Promise<
   QueryResult<Record<string, PrimitiveValueExpression>> | StreamResult
   // eslint-disable-next-line complexity
@@ -293,6 +297,10 @@ const executeQueryInternal = async (
         actualQuery = transformQuery(executionContext, actualQuery);
       }
     }
+  }
+
+  if (actualQuery.sql !== originalQuery.sql) {
+    span?.setAttribute("db.query.text", actualQuery.sql);
   }
 
   let result: GenericQueryResult | null;
@@ -831,7 +839,7 @@ export const executeQuery = async (
   integrityValidation?: IntegrityValidation,
   queryOptions?: QueryOptions,
 ): Promise<QueryResult<Record<string, PrimitiveValueExpression>> | StreamResult> => {
-  const execute = async () => {
+  const execute = async (span?: Span) => {
     const poolClientState = getPoolClientState(connection);
 
     if (stream) {
@@ -854,6 +862,7 @@ export const executeQuery = async (
         stream,
         queryOptions,
         endQuery,
+        span,
       );
     } catch (error) {
       identifyFailedQuery(error, query.sql);
@@ -879,14 +888,19 @@ export const executeQuery = async (
     "slonik.executeQuery",
     {
       attributes: {
+        ...getDatabaseAttributes(clientConfiguration),
+        // See the comment in `formatSlonikPlaceholder` for why the internal prefix exists.
+        "db.query.text": query.sql.replaceAll("$slonik_", "$"),
         sql: query.sql,
       },
+      kind: SpanKind.CLIENT,
     },
     async (span) => {
       try {
-        return await execute();
+        return await execute(span);
       } catch (error) {
         span.recordException(error);
+        span.setAttributes(getErrorAttributes(error));
         span.setStatus({
           code: SpanStatusCode.ERROR,
           message: String(error),

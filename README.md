@@ -153,6 +153,7 @@ Read: [Stop using Knex.js](https://medium.com/@gajus/bf410349856c)
   - [Debugging](#debugging)
     - [Logging](#logging)
     - [Capture stack trace](#capture-stack-trace)
+    - [Tracing](#tracing)
   - [Syntax Highlighting](#syntax-highlighting)
     - [Atom Syntax Highlighting Plugin](#atom-syntax-highlighting-plugin)
     - [VS Code Syntax Highlighting Extension](#vs-code-syntax-highlighting-extension)
@@ -724,7 +725,7 @@ createPool(
  * @property socketTimeout Timeout (in milliseconds) after which the connection is closed if the server does not send any data while a query is in progress, e.g. because a proxy stopped forwarding traffic without closing the connection. The query fails with [`SocketTimeoutError`](#handling-sockettimeouterror). See [Closing stalled connections](#closing-stalled-connections). Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 'DISABLE_TIMEOUT')
  * @property ssl [tls.connect options](https://nodejs.org/api/tls.html#tlsconnectoptions-callback)
  * @property statementTimeout Timeout (in milliseconds) after which database is instructed to abort the query. Can be overridden [for a query](#query-options). Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 60000)
- * @property tracing Controls whether Slonik creates OpenTelemetry spans. (Default: false)
+ * @property tracing Controls whether Slonik creates OpenTelemetry spans. See [Tracing](#tracing). (Default: false)
  * @property transactionRetryLimit Number of times a transaction failing with Transaction Rollback class error is retried. (Default: 5)
  * @property typeParsers An array of [Slonik type parsers](https://github.com/gajus/slonik#type-parsers).
  */
@@ -3570,6 +3571,35 @@ Enabling `captureStackTrace` configuration will create a stack trace before invo
 Use [`@roarr/cli`](https://github.com/gajus/roarr-cli) to pretty-print the output.
 
 ![Log Roarr pretty-print output.](./.README/log-roarr-pretty-print-output.png)
+
+### Tracing
+
+Set `tracing` to `true` to create [OpenTelemetry](https://opentelemetry.io/) spans, e.g.
+
+```ts
+import { createPool } from "slonik";
+
+const pool = await createPool("postgres://", {
+  tracing: true,
+});
+```
+
+The span of a query (`slonik.executeQuery`) has the attributes that are defined by the [semantic conventions for PostgreSQL](https://opentelemetry.io/docs/specs/semconv/db/postgresql/), i.e. observability tools recognise it as a database query:
+
+| Attribute                 | Value                                                                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `db.system.name`          | `postgresql`                                                                                                                     |
+| `db.namespace`            | The name of the database, if the [connection URI](#connection-uri) specifies it.                                                 |
+| `db.query.text`           | The SQL that is sent to the database. It does not include the values that are bound to the query.                                |
+| `server.address`          | The host, if the connection URI specifies it.                                                                                    |
+| `server.port`             | The port, if the connection URI specifies the host and a port other than 5432.                                                   |
+| `db.response.status_code` | The [error code](https://www.postgresql.org/docs/current/errcodes-appendix.html), if PostgreSQL reported an error, e.g. `23505`. |
+| `error.type`              | If the query failed, `db.response.status_code`, or the name of the error if PostgreSQL did not report one, e.g. `NotFoundError`. |
+
+Slonik also creates spans that describe how long it takes to acquire a connection (e.g. `slonik.connection.acquire`), and to run [interceptors](#interceptors).
+
+> [!NOTE]
+> If you also use [`@opentelemetry/instrumentation-pg`](https://www.npmjs.com/package/@opentelemetry/instrumentation-pg), then every query is reported twice, because it creates its own span for every query.
 
 ## Syntax Highlighting
 
