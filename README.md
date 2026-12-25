@@ -3647,6 +3647,8 @@ const pool = await createPool("postgres://", {
 });
 ```
 
+Register the OpenTelemetry SDK before Slonik is loaded, e.g. using `node --import ./instrumentation.js`. Otherwise, the spans can be lost.
+
 The span of a query (`slonik.executeQuery`) has the attributes that are defined by the [semantic conventions for PostgreSQL](https://opentelemetry.io/docs/specs/semconv/db/postgresql/), i.e. observability tools recognise it as a database query:
 
 | Attribute                 | Value                                                                                                                            |
