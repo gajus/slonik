@@ -112,12 +112,26 @@ const isPresentMember = (
   member: boolean | null | SqlToken | undefined,
 ): member is SqlToken | true => member !== false && member !== null && member !== undefined;
 
+/**
+ * Creates a `sql` tag that has type aliases, or its own type parsers.
+ * @example
+ * ```ts
+ * const sql = createSqlTag({
+ *   typeAliases: { id: z.object({ id: z.number() }) },
+ * });
+ *
+ * const ids = await pool.anyFirst(sql.typeAlias("id")`SELECT id FROM person`);
+ * ```
+ */
 export const createSqlTag = <
   K extends PropertyKey,
   P extends StandardSchemaV1,
   Z extends Record<K, P>,
 >(
   configuration: {
+    /**
+     * The schemas that `typeAlias` refers to.
+     */
     typeAliases?: Z;
     /**
      * Type parsers for the queries created by this tag. For the types they name,

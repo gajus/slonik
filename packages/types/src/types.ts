@@ -1,4 +1,5 @@
 /**
+ * The parts of a connection URI (see `parseDsn` and `stringifyDsn`).
  * @see https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-PARAMKEYWORDS
  */
 export type ConnectionOptions = {
@@ -25,10 +26,17 @@ export type ConnectionOptions = {
 };
 
 /**
- * @property name Value of "pg_type"."typname" (e.g. "int8", "timestamp", "timestamptz").
+ * Describes how to parse the values of a PostgreSQL type.
+ * @see https://github.com/gajus/slonik#type-parsers
  */
 export type DriverTypeParser<T = unknown> = {
+  /**
+   * Value of "pg_type"."typname" (e.g. "int8", "timestamp", "timestamptz").
+   */
   readonly name: string;
+  /**
+   * Returns the value to use instead of the text that the database sends. Not called for `NULL`.
+   */
   readonly parse: (value: string) => T;
 };
 

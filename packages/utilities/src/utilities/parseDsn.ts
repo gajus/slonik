@@ -5,6 +5,15 @@ import type { ConnectionOptions } from "@slonik/types";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 
+/**
+ * Parses a connection URI.
+ * @see https://github.com/gajus/slonik#connection-uri
+ * @example
+ * ```ts
+ * // { applicationName: "baz", databaseName: "bar", host: "localhost", username: "foo" }
+ * parseDsn("postgresql://foo@localhost/bar?application_name=baz");
+ * ```
+ */
 export const parseDsn = (dsn: string): ConnectionOptions => {
   if (dsn.trim() === "") {
     return {};

@@ -7,6 +7,14 @@ type NamedParameters = {
   sslmode?: string;
 };
 
+/**
+ * Creates a connection URI.
+ * @example
+ * ```ts
+ * // postgresql://foo@localhost/bar?application_name=baz
+ * stringifyDsn({ applicationName: "baz", databaseName: "bar", host: "localhost", username: "foo" });
+ * ```
+ */
 export const stringifyDsn = (connectionOptions: ConnectionOptions): string => {
   const { applicationName, databaseName, host, options, password, port, sslMode, username } =
     connectionOptions;

@@ -68,6 +68,10 @@ const tokenHandlers = new Map<symbol, TokenHandler>([
   [UuidToken, (token, pos) => createUuidSqlFragment(token as UuidSqlToken, pos)],
 ]);
 
+/**
+ * Converts a token, e.g. the result of `sql.array`, to a fragment. Use it to create custom `sql` helpers.
+ * @param greatestParameterPosition The number of the values that precede the values of the token.
+ */
 export const createSqlTokenSqlFragment = (
   token: SqlTokenType,
   greatestParameterPosition: number,

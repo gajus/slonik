@@ -8,6 +8,9 @@ const intervalParser = (value: string) => {
     : durationToSeconds(parseIsoDuration(parseInterval(value).toISOString()));
 };
 
+/**
+ * Parses `interval` as a number of seconds.
+ */
 export const createIntervalTypeParser = (): DriverTypeParser => {
   return {
     name: "interval",

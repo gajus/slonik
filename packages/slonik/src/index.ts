@@ -3,6 +3,10 @@ import { createSqlTag } from "@slonik/sql-tag";
 export { runOutsideTransaction } from "./contexts/transactionContext.js";
 export { createPool } from "./factories/createPool.js";
 
+/**
+ * Creates queries, and the expressions that they consist of. Use `createSqlTag` to create a tag that has type aliases.
+ * @see https://github.com/gajus/slonik#sql-tag
+ */
 export const sql = createSqlTag();
 
 export { createTypeParserPreset } from "./factories/createTypeParserPreset.js";

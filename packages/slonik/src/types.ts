@@ -54,7 +54,7 @@ export type ClientConfiguration = {
    */
   readonly gracefulTerminationTimeout: number;
   /**
-   * Timeout (in milliseconds) after which idle clients are closed. Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 60000)
+   * Timeout (in milliseconds) after which the database closes a connection that is idle inside of an open transaction. The transaction then fails with `IdleTransactionTimeoutError`. Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 60000)
    */
   readonly idleInTransactionSessionTimeout: "DISABLE_TIMEOUT" | number;
   /**
@@ -62,7 +62,7 @@ export type ClientConfiguration = {
    */
   readonly idleTimeout: "DISABLE_TIMEOUT" | number;
   /**
-   * An array of [Slonik interceptors](https://github.com/gajus/slonik#slonik-interceptors).
+   * An array of [Slonik interceptors](https://github.com/gajus/slonik#interceptors).
    */
   readonly interceptors: readonly Interceptor[];
   /**
@@ -133,27 +133,163 @@ export type ClientConfiguration = {
    */
   readonly transactionRetryLimit: number;
   /**
-   * An array of [Slonik type parsers](https://github.com/gajus/slonik#slonik-type-parsers).
+   * An array of [Slonik type parsers](https://github.com/gajus/slonik#type-parsers).
    */
   readonly typeParsers: readonly DriverTypeParser[];
 };
 
 export type ClientConfigurationInput = Partial<ClientConfiguration>;
 
+/**
+ * The methods that every connection has. A function that accepts `CommonQueryMethods` can be used with a pool, with a
+ * connection, and inside of a transaction.
+ *
+ * Every method throws a subclass of `SlonikError` if the query fails.
+ * @see https://github.com/gajus/slonik#query-methods
+ */
 export type CommonQueryMethods = {
+  /**
+   * Returns the rows.
+   * @example
+   * ```ts
+   * const people = await pool.any(sql.type(Person)`SELECT id, name FROM person`);
+   * ```
+   */
   readonly any: QueryAnyFunction;
+  /**
+   * Returns the value of the only column of every row. Returns an empty array if the query returns no rows.
+   * @throws `DataIntegrityError` if the rows have multiple columns.
+   * @example
+   * ```ts
+   * const names = await pool.anyFirst(sql.type(z.object({ name: z.string() }))`SELECT name FROM person`);
+   * ```
+   */
   readonly anyFirst: QueryAnyFirstFunction;
+  /**
+   * Returns `true` if the query returns at least one row, and `false` otherwise. The query is wrapped in
+   * `SELECT EXISTS(…)`, i.e. the database does not produce more rows than it needs to.
+   * @example
+   * ```ts
+   * const isTaken = await pool.exists(sql.unsafe`SELECT FROM person WHERE email = ${email}`);
+   * ```
+   */
   readonly exists: QueryExistsFunction;
+  /**
+   * Returns the rows. Use `any` if the query can return no rows.
+   * @throws `NotFoundError` if the query returns no rows.
+   * @example
+   * ```ts
+   * const people = await pool.many(sql.type(Person)`SELECT id, name FROM person`);
+   * ```
+   */
   readonly many: QueryManyFunction;
+  /**
+   * Returns the value of the only column of every row. Use `anyFirst` if the query can return no rows.
+   * @throws `NotFoundError` if the query returns no rows.
+   * @throws `DataIntegrityError` if the rows have multiple columns.
+   * @example
+   * ```ts
+   * const names = await pool.manyFirst(sql.type(z.object({ name: z.string() }))`SELECT name FROM person`);
+   * ```
+   */
   readonly manyFirst: QueryManyFirstFunction;
+  /**
+   * Returns the only row, or `null` if the query returns no rows.
+   * @throws `DataIntegrityError` if the query returns multiple rows.
+   * @example
+   * ```ts
+   * const person = await pool.maybeOne(sql.type(Person)`SELECT id, name FROM person WHERE id = ${id}`);
+   * ```
+   */
   readonly maybeOne: QueryMaybeOneFunction;
+  /**
+   * Returns the value of the only column of the only row, or `null` if the query returns no rows.
+   * @throws `DataIntegrityError` if the query returns multiple rows, or a row with multiple columns.
+   * @example
+   * ```ts
+   * const name = await pool.maybeOneFirst(
+   *   sql.type(z.object({ name: z.string() }))`SELECT name FROM person WHERE id = ${id}`,
+   * );
+   * ```
+   */
   readonly maybeOneFirst: QueryMaybeOneFirstFunction;
+  /**
+   * Returns the only row. Use `maybeOne` if the row might not exist.
+   * @throws `NotFoundError` if the query returns no rows.
+   * @throws `DataIntegrityError` if the query returns multiple rows.
+   * @example
+   * ```ts
+   * const person = await pool.one(sql.type(Person)`SELECT id, name FROM person WHERE id = ${id}`);
+   * ```
+   */
   readonly one: QueryOneFunction;
+  /**
+   * Returns the value of the only column of the only row. Use `maybeOneFirst` if the row might not exist.
+   * @throws `NotFoundError` if the query returns no rows.
+   * @throws `DataIntegrityError` if the query returns multiple rows, or a row with multiple columns.
+   * @example
+   * ```ts
+   * const count = await pool.oneFirst(
+   *   sql.type(z.object({ count: z.number() }))`SELECT count(*)::int4 AS count FROM person`,
+   * );
+   * ```
+   */
   readonly oneFirst: QueryOneFirstFunction;
+  /**
+   * Returns the result of the query, i.e. the rows and what the database reports about them, such as `rowCount`. Use it
+   * for queries that do not return rows.
+   * @example
+   * ```ts
+   * const { rowCount } = await pool.query(sql.unsafe`DELETE FROM person WHERE id = ${id}`);
+   * ```
+   */
   readonly query: QueryFunction;
+  /**
+   * Returns an object that maps the `key` column of every row to its `value` column. Returns an empty object if the
+   * query returns no rows.
+   * @throws `DataIntegrityError` if the rows have other columns, or if multiple rows have the same key.
+   * @example
+   * ```ts
+   * const names = await pool.record(
+   *   sql.type(z.object({ key: z.number(), value: z.string() }))`SELECT id AS key, name AS value FROM person`,
+   * );
+   * ```
+   */
   readonly record: QueryRecordFunction;
+  /**
+   * Passes the rows to `streamHandler` one at a time, i.e. without loading all of them into memory. Resolves when the
+   * stream has ended, and the promise that the handler returns (if any) has resolved.
+   * @example
+   * ```ts
+   * await pool.stream(sql.type(Person)`SELECT id, name FROM person`, async (stream) => {
+   *   for await (const { data } of stream) {
+   *     console.log(data.name);
+   *   }
+   * });
+   * ```
+   */
   readonly stream: StreamFunction;
+  /**
+   * Runs queries in a transaction.
+   */
   readonly transaction: {
+    /**
+     * Runs `handler` in a transaction, and returns the result of the handler. The transaction is committed when the
+     * promise that the handler returns resolves, and rolled back if the promise rejects.
+     *
+     * The queries of the transaction must use the connection that is passed to the handler. The `transaction` method of
+     * that connection creates a nested transaction (`SAVEPOINT`).
+     *
+     * If the transaction fails with a Transaction Rollback class error (e.g. a deadlock or a serialization failure),
+     * then it is retried, i.e. the handler can be called multiple times.
+     * @example
+     * ```ts
+     * await pool.transaction(async (transaction) => {
+     *   await transaction.query(sql.unsafe`UPDATE account SET balance = balance - 10 WHERE id = 1`);
+     *   await transaction.query(sql.unsafe`UPDATE account SET balance = balance + 10 WHERE id = 2`);
+     * });
+     * ```
+     */
     <T>(
       handler: TransactionFunction<T>,
       options?: Pick<TransactionOptions, "retryLimit">,
@@ -168,6 +304,7 @@ export type CommonQueryMethods = {
 export type Connection = "EXPLICIT" | "IMPLICIT_QUERY" | "IMPLICIT_TRANSACTION";
 
 /**
+ * The parts of a connection URI (see `parseDsn` and `stringifyDsn`).
  * @see https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-PARAMKEYWORDS
  */
 export type ConnectionOptions = {
@@ -193,19 +330,47 @@ export type DatabaseConnection = DatabasePool | DatabasePoolConnection;
 
 export type DatabasePool = CommonQueryMethods &
   DatabasePoolEventEmitter & {
+    /**
+     * The configuration of the pool, including the default values of the options that were not specified.
+     */
     readonly configuration: ClientConfiguration;
+    /**
+     * Runs `connectionRoutine` using a connection that is reserved for it, and returns the result of the routine. Use it
+     * for queries that must use the same connection, e.g. because they depend on a temporary table or an advisory lock.
+     *
+     * The connection is reset and returned to the pool when the promise that the routine returns resolves. If the promise
+     * rejects, then the connection is closed, because the routine can leave it in any state.
+     * @example
+     * ```ts
+     * await pool.connect(async (connection) => {
+     *   await connection.query(sql.unsafe`SELECT pg_advisory_lock(1)`);
+     *   await connection.query(sql.unsafe`REFRESH MATERIALIZED VIEW report`);
+     * });
+     * ```
+     */
     readonly connect: <T>(connectionRoutine: ConnectionRoutine<T>) => Promise<T>;
+    /**
+     * Closes the connections of the pool. The queries that are in progress have `gracefulTerminationTimeout` to complete.
+     * New queries fail, including the queries of transactions and `connect` routines that are still running, i.e. wait for
+     * them before you end the pool.
+     */
     readonly end: () => Promise<void>;
     /**
      * Ends the pool when the scope that declares it using `await using` exits, e.g.
      * `await using pool = await createPool("postgres://");`
      */
     readonly [Symbol.asyncDispose]: () => Promise<void>;
+    /**
+     * Returns the state of the pool, i.e. how many connections it has, and how many clients are waiting for a connection.
+     */
     readonly state: () => PoolState;
     readonly transaction: TransactionWithModesFunction;
   };
 
 export type DatabasePoolConnection = CommonQueryMethods & {
+  /**
+   * Unique ID of the connection. A connection that is returned to the pool gets a new ID when it is used again.
+   */
   readonly connectionId: string;
   readonly transaction: TransactionWithModesFunction;
 };
@@ -213,85 +378,170 @@ export type DatabasePoolConnection = CommonQueryMethods & {
 export type DatabasePoolEventEmitter = StrictEventEmitter<
   EventEmitter,
   {
+    /**
+     * Emitted when a query fails with a `SlonikError`.
+     */
     error: (error: SlonikError) => void;
   }
 >;
 
 export type DatabaseTransactionConnection = CommonQueryMethods &
   DatabaseTransactionEventEmitter & {
+    /**
+     * Unique ID of the connection that the transaction uses.
+     */
     readonly connectionId: string;
+    /**
+     * 0 for the outermost transaction, 1 for a transaction that is nested in it, etc.
+     */
     readonly transactionDepth: number;
+    /**
+     * Unique ID of the transaction. Nested transactions have the same ID as the outermost transaction.
+     */
     readonly transactionId: string;
   };
 
 export type DatabaseTransactionEventEmitter = StrictEventEmitter<
   EventEmitter,
   {
+    /**
+     * Emitted when the outermost transaction is committed.
+     */
     commit: (event: { transactionDepth: number; transactionId: string }) => void;
+    /**
+     * Emitted when the outermost transaction is rolled back.
+     */
     rollback: (event: { error: Error; transactionDepth: number; transactionId: string }) => void;
+    /**
+     * Emitted when a nested transaction is rolled back.
+     */
     rollbackToSavepoint: (event: {
       error: Error;
       transactionDepth: number;
       transactionId: string;
     }) => void;
+    /**
+     * Emitted when a nested transaction starts.
+     */
     savepoint: (event: { transactionDepth: number; transactionId: string }) => void;
   }
 >;
 
 export type Field = {
+  /**
+   * The OID of the type of the column (`pg_type.oid`).
+   */
   readonly dataTypeId: number;
+  /**
+   * The name of the column.
+   */
   readonly name: string;
 };
 
 export type IdentifierNormalizer = (identifierName: string) => string;
 
+/**
+ * Changes how queries are executed. All methods are optional. If multiple interceptors have the same method, then they are
+ * called in the order in which the interceptors are configured.
+ * @see https://github.com/gajus/slonik#interceptors
+ */
 export type Interceptor = {
+  /**
+   * Called after a connection is acquired from the pool, before it is used. The interceptor can use the connection to run
+   * queries. If it throws an error, then the connection is closed, and the query fails with that error.
+   */
   readonly afterPoolConnection?: (
     connectionContext: ConnectionContext,
     connection: DatabasePoolConnection,
   ) => MaybePromise<null>;
+  /**
+   * Called after a query has succeeded and its result satisfies the assertions of the query method, before the rows are
+   * transformed. Not called for `stream`.
+   */
   readonly afterQueryExecution?: (
     queryContext: QueryContext,
     query: Query,
     result: QueryResult<QueryResultRow>,
   ) => MaybePromise<null>;
+  /**
+   * Called before a connection is acquired from the pool. If it returns another pool, then that pool is used instead, e.g.
+   * to send read-only queries to a replica. `connectionContext.query` is `null` if the connection is for `connect` or
+   * `transaction`.
+   */
   readonly beforePoolConnection?: (
     connectionContext: PoolContext,
   ) => MaybePromise<DatabasePool | null | undefined>;
+  /**
+   * Called before a connection is returned to the pool. Not called if the connection is closed instead, e.g. because the
+   * query failed. If it throws an error, then the connection is closed.
+   */
   readonly beforePoolConnectionRelease?: (
     connectionContext: ConnectionContext,
     connection: DatabasePoolConnection,
   ) => MaybePromise<null>;
+  /**
+   * Called before a query is sent to the database. If it returns a result, then the query is not sent, and the result is
+   * used as it is, i.e. the assertions of the query method and the methods that follow do not apply to it. Not called for
+   * `stream`.
+   */
   readonly beforeQueryExecution?: (
     queryContext: QueryContext,
     query: Query,
   ) => MaybePromise<null | QueryResult<QueryResultRow>>;
+  /**
+   * Called with the final result, i.e. after the rows are transformed, before the result is returned. Not called for
+   * `stream`.
+   */
   readonly beforeQueryResult?: (
     queryContext: QueryContext,
     query: Query,
     result: QueryResult<QueryResultRow>,
   ) => MaybePromise<null>;
+  /**
+   * Called before the query is transformed using `transformQuery`, e.g. to log the original query.
+   */
   readonly beforeTransformQuery?: (queryContext: QueryContext, query: Query) => MaybePromise<null>;
+  /**
+   * Called if a query succeeds, but its result violates the assertions of the query method, e.g. if `one` returns multiple
+   * rows. The query fails with `error`, unless the interceptor throws another error.
+   */
   readonly dataIntegrityError?: (
     queryContext: QueryContext,
     query: Query,
     error: DataIntegrityError,
     result: QueryResult<QueryResultRow>,
   ) => MaybePromise<null>;
+  /**
+   * Identifies the interceptor in OpenTelemetry spans.
+   */
   readonly name: string;
+  /**
+   * Called if the execution of a query fails, e.g. because the database reports an error, or because the query is
+   * cancelled. The query fails with `error`, unless the interceptor throws another error.
+   */
   readonly queryExecutionError?: (
     queryContext: QueryContext,
     query: Query,
     error: SlonikError,
     notices: readonly DriverNotice[],
   ) => MaybePromise<null>;
+  /**
+   * Returns the query to execute instead of `query`.
+   */
   readonly transformQuery?: (queryContext: QueryContext, query: Query) => Query;
+  /**
+   * Called for every row. Returns the row to use instead of `row`. Use `transformRowAsync` if it needs to be asynchronous.
+   */
   readonly transformRow?: (
     queryContext: QueryContext,
     query: Query,
     row: QueryResultRow,
     fields: readonly Field[],
   ) => QueryResultRow;
+  /**
+   * Called for every row, after `transformRow` of all interceptors. Returns the row to use instead of `row`. Up to 10 rows
+   * are transformed at the same time (one, if the query is executed using `stream`).
+   */
   readonly transformRowAsync?: (
     queryContext: QueryContext,
     query: Query,
@@ -345,14 +595,18 @@ export type InternalTransactionFunction = <T>(
 
 export type MaybePromise<T> = Promise<T> | T;
 
-/**
- * @property log Instance of Roarr logger with bound connection context parameters.
- * @property poolId Unique connection pool ID.
- * @property query The query that is initiating the connection.
- */
 export type PoolContext = {
+  /**
+   * Instance of Roarr logger with bound connection context parameters.
+   */
   readonly log: Logger;
+  /**
+   * Unique connection pool ID.
+   */
   readonly poolId: string;
+  /**
+   * The query that is initiating the connection. `null` if the connection is for `connect` or `transaction`.
+   */
   readonly query: null | QuerySqlToken;
 };
 
@@ -362,36 +616,62 @@ export type Query = {
    * create a named prepared statement that can be reused across multiple executions.
    */
   readonly name?: string;
+  /**
+   * The SQL, in which `$1`, `$2`, etc. refer to `values`.
+   */
   readonly sql: string;
   /**
    * Type parsers that apply to this query only. For the types they name, they
    * take precedence over the type parsers configured for the pool.
    */
   readonly typeParsers?: readonly DriverTypeParser[];
+  /**
+   * The values that are bound to the query.
+   */
   readonly values: readonly PrimitiveValueExpression[];
 };
 
-/**
- * @property connectionId Unique connection ID.
- * @property log Instance of Roarr logger with bound query context parameters.
- * @property originalQuery A copy of the query before `transformQuery` middleware.
- * @property poolId Unique connection pool ID.
- * @property queryId Unique query ID.
- * @property queryInputTime `process.hrtime.bigint()` for when query was received.
- * @property resultParser A Zod function that parses the query result.
- * @property sandbox Object used by interceptors to assign interceptor-specific, query-specific context.
- * @property transactionId Unique transaction ID.
- */
 export type QueryContext = {
+  /**
+   * Unique connection ID.
+   */
   readonly connectionId: string;
+  /**
+   * Instance of Roarr logger with bound query context parameters.
+   */
   readonly log: Logger;
+  /**
+   * A copy of the query before `transformQuery` middleware.
+   */
   readonly originalQuery: Query;
+  /**
+   * Unique connection pool ID.
+   */
   readonly poolId: string;
+  /**
+   * Unique query ID.
+   */
   readonly queryId: QueryId;
+  /**
+   * `process.hrtime.bigint()` for when query was received.
+   */
   readonly queryInputTime: bigint | number;
+  /**
+   * The schema that was passed to `sql.type`. Slonik does not validate the rows using it. That is the responsibility of a
+   * [result parser interceptor](https://github.com/gajus/slonik#result-parser-interceptor).
+   */
   readonly resultParser?: StandardSchemaV1;
+  /**
+   * Object used by interceptors to assign interceptor-specific, query-specific context.
+   */
   readonly sandbox: Record<string, unknown>;
+  /**
+   * Where the query was executed. `null` unless `captureStackTrace` is enabled.
+   */
   readonly stackTrace: null | readonly CallSite[];
+  /**
+   * Unique transaction ID. `null` if the query is not a part of a transaction.
+   */
   readonly transactionId: null | string;
 };
 
@@ -422,7 +702,13 @@ export type QueryResult<T> = {
    * `null` if the query has no statement (e.g. it consists only of a comment).
    */
   readonly command: DriverCommand | null;
+  /**
+   * The columns of the rows.
+   */
   readonly fields: readonly Field[];
+  /**
+   * The messages that the database sent while it was executing the query, e.g. using `RAISE NOTICE`.
+   */
   readonly notices: readonly DriverNotice[];
   /**
    * The number of rows that the statement affected or returned, as reported by the database (e.g.
@@ -497,25 +783,54 @@ type CallSite = {
   readonly lineNumber: null | number;
 };
 
-/**
- * @property connectionId Unique connection ID.
- * @property log Instance of Roarr logger with bound connection context parameters.
- * @property poolId Unique connection pool ID.
- */
 type ConnectionContext = {
+  /**
+   * Unique connection ID.
+   */
   readonly connectionId: string;
+  /**
+   * What the connection is used for: `connect` ("EXPLICIT"), a query ("IMPLICIT_QUERY") or `transaction`
+   * ("IMPLICIT_TRANSACTION").
+   */
   readonly connectionType: Connection;
+  /**
+   * Instance of Roarr logger with bound connection context parameters.
+   */
   readonly log: Logger;
+  /**
+   * Unique connection pool ID.
+   */
   readonly poolId: string;
 };
 
 type PoolState = {
+  /**
+   * The number of connections that are in use.
+   */
   readonly acquiredConnections: number;
+  /**
+   * The number of connections that are available.
+   */
   readonly idleConnections: number;
+  /**
+   * The number of connections that are being established.
+   */
   readonly pendingConnections: number;
+  /**
+   * The number of connections that are being closed.
+   */
   readonly pendingDestroyConnections: number;
+  /**
+   * The number of connections that are being returned to the pool.
+   */
   readonly pendingReleaseConnections: number;
+  /**
+   * "ACTIVE" until `end` is called, "ENDING" while the connections are being closed, and then "ENDED".
+   */
   readonly state: PoolStateName;
+  /**
+   * The number of clients that are waiting for a connection.
+   */
   readonly waitingClients: number;
 };
 

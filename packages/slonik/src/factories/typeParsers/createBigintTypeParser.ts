@@ -5,6 +5,9 @@ const bigintParser = (value: string) => {
   return BigInt(value);
 };
 
+/**
+ * Parses `int8` as a `bigint`.
+ */
 export const createBigintTypeParser = (): DriverTypeParser => {
   return {
     name: "int8",

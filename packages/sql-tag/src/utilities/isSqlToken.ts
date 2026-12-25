@@ -49,6 +49,9 @@ const tokenNames = new Set(
   }),
 );
 
+/**
+ * Whether the value was created using a `sql` tag, e.g. it is a query or a fragment.
+ */
 export const isSqlToken = (subject: unknown): subject is SqlTokenType => {
   if (typeof subject !== "object" || subject === null) {
     return false;

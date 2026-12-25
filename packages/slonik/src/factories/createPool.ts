@@ -9,7 +9,15 @@ import { createPgDriverFactory } from "@slonik/pg-driver";
 import EventEmitter from "node:events";
 
 /**
+ * Creates a connection pool. Connects to the database to look up the types that the type parsers apply to, i.e. it rejects
+ * if it cannot connect to the database.
  * @param connectionUri PostgreSQL [Connection URI](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING).
+ * @example
+ * ```ts
+ * const pool = await createPool("postgres://user:password@localhost/database");
+ *
+ * const id = await pool.oneFirst(sql.type(z.object({ id: z.number() }))`SELECT 1 AS id`);
+ * ```
  */
 export const createPool = async (
   connectionUri: string,
