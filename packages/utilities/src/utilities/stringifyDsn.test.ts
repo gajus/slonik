@@ -15,6 +15,7 @@ const dsns = [
   "postgresql://foo@localhost/bar?sslmode=no-verify",
   "postgresql://foo@localhost/bar?sslmode=verify-full",
   "postgresql://fo%2Fo:b%2Far@localhost/ba%2Fz",
+  "postgresql://user:pass@[::1]:5432/db",
 ];
 
 for (const dsn of dsns) {
@@ -22,3 +23,11 @@ for (const dsn of dsns) {
     t.is(stringifyDsn(parseDsn(dsn)), dsn);
   });
 }
+
+test("brackets an IPv6 host", (t) => {
+  t.is(stringifyDsn({ host: "::1" }), "postgresql://[::1]");
+});
+
+test("does not add brackets to a host that already has them", (t) => {
+  t.is(stringifyDsn({ host: "[::1]" }), "postgresql://[::1]");
+});

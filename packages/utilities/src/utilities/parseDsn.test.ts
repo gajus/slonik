@@ -23,6 +23,14 @@ test("postgresql://localhost/foo", testParse, {
   host: "localhost",
 });
 
+test("postgresql://user:pass@[::1]:5432/db", testParse, {
+  databaseName: "db",
+  host: "::1",
+  password: "pass",
+  port: 5_432,
+  username: "user",
+});
+
 test("postgresql://foo@localhost", testParse, {
   host: "localhost",
   username: "foo",
@@ -82,6 +90,11 @@ test("postgresql://%2Fvar%2Flib%2Fpostgresql/database-name", testParse, {
 test("postgresql:///database-name?host=/var/lib/postgresql", testParse, {
   databaseName: "database-name",
   host: "/var/lib/postgresql",
+});
+
+test("postgresql:///db?host=/tmp/50%25/pg", testParse, {
+  databaseName: "db",
+  host: "/tmp/50%/pg",
 });
 
 const sslCaCertPath = fileURLToPath(import.meta.resolve("@slonik/test-ssls/root.crt"));
