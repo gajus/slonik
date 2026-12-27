@@ -1,10 +1,19 @@
 import type { ConnectionOptions } from "@slonik/types";
+import { isIPv6 } from "node:net";
 import { stringify } from "node:querystring";
 
 type NamedParameters = {
   application_name?: string;
   options?: string;
   sslmode?: string;
+};
+
+const formatHost = (host: string): string => {
+  if (host.startsWith("[") && host.endsWith("]")) {
+    return host;
+  }
+
+  return isIPv6(host) ? `[${host}]` : host;
 };
 
 /**
@@ -31,7 +40,7 @@ export const stringifyDsn = (connectionOptions: ConnectionOptions): string => {
     tokens.push("@");
   }
 
-  tokens.push(host ?? "");
+  tokens.push(formatHost(host ?? ""));
 
   if (port) {
     tokens.push(":", String(port));

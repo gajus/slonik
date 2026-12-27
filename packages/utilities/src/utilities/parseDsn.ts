@@ -3,7 +3,20 @@
 import { UnexpectedStateError } from "@slonik/errors";
 import type { ConnectionOptions } from "@slonik/types";
 import { readFileSync } from "node:fs";
+import { isIPv6 } from "node:net";
 import { z } from "zod";
+
+const stripIPv6Brackets = (host: string): string => {
+  if (host.startsWith("[") && host.endsWith("]")) {
+    const unbracketedHost = host.slice(1, -1);
+
+    if (isIPv6(unbracketedHost)) {
+      return unbracketedHost;
+    }
+  }
+
+  return host;
+};
 
 /**
  * Parses a connection URI.
@@ -24,12 +37,12 @@ export const parseDsn = (dsn: string): ConnectionOptions => {
   const connectionOptions: ConnectionOptions = {};
 
   if (url.host) {
-    connectionOptions.host = decodeURIComponent(url.hostname);
+    connectionOptions.host = stripIPv6Brackets(decodeURIComponent(url.hostname));
   } else if (url.searchParams.has("host")) {
     const host = url.searchParams.get("host");
 
     if (typeof host === "string" && host) {
-      connectionOptions.host = host;
+      connectionOptions.host = stripIPv6Brackets(host);
     }
   }
 
