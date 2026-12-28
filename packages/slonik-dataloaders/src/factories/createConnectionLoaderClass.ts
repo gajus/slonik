@@ -135,15 +135,25 @@ export const createConnectionLoaderClass = <T extends StandardSchemaV1>(config: 
                       const expressions = orderByExpressions.slice(0, outerIndex + 1);
                       return sql.fragment`(${sql.join(
                         expressions.map(([expression, direction], innerIndex) => {
-                          let comparisonOperator = sql.fragment`=`;
-                          if (innerIndex === expressions.length - 1) {
-                            comparisonOperator =
-                              direction === (reverse ? "DESC" : "ASC")
-                                ? sql.fragment`>`
-                                : sql.fragment`<`;
+                          const value = values[innerIndex];
+
+                          if (innerIndex < expressions.length - 1) {
+                            return value === null
+                              ? sql.fragment`${expression} IS NULL`
+                              : sql.fragment`${expression} = ${value}`;
                           }
 
-                          return sql.fragment`${expression} ${comparisonOperator} ${values[innerIndex]}`;
+                          // A comparison with NULL is never true, so the condition has to follow
+                          // where the ORDER BY clause puts NULLs: last for ASC, first for DESC.
+                          if (direction === (reverse ? "DESC" : "ASC")) {
+                            return value === null
+                              ? sql.fragment`FALSE`
+                              : sql.fragment`(${expression} > ${value} OR ${expression} IS NULL)`;
+                          }
+
+                          return value === null
+                            ? sql.fragment`${expression} IS NOT NULL`
+                            : sql.fragment`${expression} < ${value}`;
                         }),
                         sql.fragment` AND `,
                       )})`;
