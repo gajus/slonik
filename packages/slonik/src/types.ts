@@ -100,7 +100,8 @@ export type ClientConfiguration = {
    */
   readonly poolName?: string;
   /**
-   * Number of times a query failing with Transaction Rollback class error, that doesn't belong to a transaction, is retried. (Default: 5)
+   * Number of times to retry a query outside a transaction after a Transaction Rollback class error. (Default: 5)
+   * This option does not apply to streams. Retrying a transaction can still call the stream handler again.
    */
   readonly queryRetryLimit: number;
   /**

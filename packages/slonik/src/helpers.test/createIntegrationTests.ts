@@ -269,6 +269,54 @@ export const createIntegrationTests = (
     });
   }
 
+  test("does not retry a stream after a serialization failure", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    // The sequence advances even when the query fails, so a retry would succeed.
+    await pool.query(sql.unsafe`CREATE SEQUENCE rows_read`);
+    await pool.query(sql.unsafe`
+      CREATE FUNCTION fail_once(id INTEGER) RETURNS INTEGER
+      LANGUAGE plpgsql
+      AS
+      $$
+      BEGIN
+        IF nextval('rows_read') = 250 THEN
+          RAISE EXCEPTION USING ERRCODE = 'serialization_failure';
+        END IF;
+
+        RETURN id;
+      END;
+      $$;
+    `);
+
+    let handlerCalls = 0;
+    const ids: number[] = [];
+
+    await t.throwsAsync(
+      pool.stream(
+        sql.type(z.object({ id: z.number() }))`
+          SELECT fail_once(id) AS id FROM generate_series(1, 300) AS id
+        `,
+        async (stream) => {
+          handlerCalls++;
+
+          for await (const row of stream) {
+            ids.push(row.data.id);
+          }
+        },
+      ),
+      { code: "40001" },
+    );
+
+    t.is(handlerCalls, 1);
+    t.true(ids.length > 0);
+    t.is(new Set(ids).size, ids.length);
+
+    await pool.end();
+  });
+
   test("rolls back a transaction in which a stream failed to process a row", async (t) => {
     const pool = await createPool(t.context.dsn, {
       driverFactory,
