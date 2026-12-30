@@ -100,7 +100,7 @@ const createTypeOverrides = (
 
     if (postgresType.typarray) {
       parsers[postgresType.typarray] = (arrayValue) => {
-        return parseArray(arrayValue).map((value) => {
+        return parseArray(arrayValue, (value) => {
           return typeParser.parse(value);
         });
       };

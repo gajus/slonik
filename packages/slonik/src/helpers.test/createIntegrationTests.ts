@@ -1056,6 +1056,40 @@ export const createIntegrationTests = (
     await pool.end();
   });
 
+  test("returns NULL elements of arrays as null", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    const result = await pool.one(sql.unsafe`
+      SELECT
+        ARRAY[1, NULL]::int8[] "counts",
+        ARRAY[1.5, NULL]::numeric[] "totals"
+    `);
+
+    t.deepEqual(result, {
+      counts: [1n, null],
+      totals: [1.5, null],
+    });
+
+    await pool.end();
+  });
+
+  test("parses the elements of multidimensional arrays", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    const result = await pool.oneFirst(sql.unsafe`SELECT ARRAY[[1.5, 2], [3, 4]]::numeric[]`);
+
+    t.deepEqual(result, [
+      [1.5, 2],
+      [3, 4],
+    ]);
+
+    await pool.end();
+  });
+
   test("looks up types named only by sql tag type parsers", async (t) => {
     const pool = await createPool(t.context.dsn, {
       driverFactory,
