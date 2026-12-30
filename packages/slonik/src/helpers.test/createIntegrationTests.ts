@@ -365,6 +365,29 @@ export const createIntegrationTests = (
     await pool.end();
   });
 
+  test("runs queries using a connection after a stream handler throws", async (t) => {
+    const pool = await createPool(t.context.dsn, {
+      driverFactory,
+    });
+
+    const result = await pool.connect(async (connection) => {
+      await t.throwsAsync(
+        connection.stream(sql.unsafe`SELECT generate_series(1, 300)`, () => {
+          throw new Error("Cannot process the stream.");
+        }),
+        {
+          message: "Cannot process the stream.",
+        },
+      );
+
+      return await connection.oneFirst(sql.unsafe`SELECT 1`, { statementTimeout: 1_000 });
+    });
+
+    t.is(result, 1);
+
+    await pool.end();
+  });
+
   test("streams data", async (t) => {
     const pool = await createPool(t.context.dsn, {
       driverFactory,

@@ -129,8 +129,14 @@ const createExecutionRoutine = <T>(
 
     // The handler can be an async function (e.g. one that consumes the stream using `for await`),
     // which rejects when the stream fails. Waiting for it reports that rejection through
-    // `stream()` instead of leaving it unhandled.
-    const handlerPromise = Promise.resolve(onStream(transformStream));
+    // `stream()` instead of leaving it unhandled. A handler that throws synchronously is reported the same way.
+    let handlerPromise: Promise<void>;
+
+    try {
+      handlerPromise = Promise.resolve(onStream(transformStream));
+    } catch (error) {
+      handlerPromise = Promise.reject(error);
+    }
 
     try {
       await Promise.all([
