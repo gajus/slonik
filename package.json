@@ -13,7 +13,8 @@
     "lint:knip": "knip",
     "lint:oxlint": "oxlint",
     "lint:oxfmt": "oxfmt --check .",
-    "lint": "npm run lint:knip && npm run lint:oxlint && npm run lint:oxfmt"
+    "lint": "npm run lint:knip && npm run lint:oxlint && npm run lint:oxfmt",
+    "version-packages": "changeset version && pnpm install --lockfile-only"
   },
   "dependencies": {
     "@changesets/cli": "^2.29.8"
@@ -25,5 +26,6 @@
     "oxfmt": "^0.55.0",
     "oxlint": "^1.70.0",
     "oxlint-config-canonical": "^1.1.1"
-  }
+  },
+  "packageManager": "pnpm@12.31.0"
 }

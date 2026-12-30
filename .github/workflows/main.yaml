@@ -12,10 +12,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         name: install pnpm
         with:
-          version: 8
           run_install: |
             - recursive: true
       - run: pnpm run -r build
@@ -43,10 +42,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         name: install pnpm
         with:
-          version: 8
           run_install: |
             - recursive: true
       - run: pnpm run -r build
@@ -58,6 +56,7 @@ jobs:
         uses: changesets/action@v1
         with:
           publish: npx changeset publish
+          version: pnpm run version-packages
   test:
     environment: release
     name: "Test node_version:${{ matrix.node_version }} test_only:${{ matrix.test_only }}"
@@ -100,10 +99,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "${{ matrix.node_version }}"
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         name: install pnpm
         with:
-          version: 8
           run_install: |
             - recursive: true
       - run: pnpm run -r build
