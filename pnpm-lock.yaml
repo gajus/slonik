@@ -1,3 +1,180 @@
+---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 12.31.0
+        version: 12.31.0
+
+packages:
+
+  '@pnpm/exe.android-arm64@12.31.0':
+    resolution: {integrity: sha512-myc3sYU2sGtWKwjdAGNvrC0WnKivnc7DQATat9uV09EhvHV42u5hzbD6E261g51cTYsLBLlWPi0c6Tk9iRmjfw==}
+    cpu: [arm64]
+    os: [android]
+
+  '@pnpm/exe.android-x64@12.31.0':
+    resolution: {integrity: sha512-wa9e51sHh04Ug2HlLRJLVIPHeVoq0NyLQuti7/9PZGTrVlxZSfMh/z1+x1QXUWuxV44bgPnyvmYL3PL7T+QYpw==}
+    cpu: [x64]
+    os: [android]
+
+  '@pnpm/exe.darwin-arm64@12.31.0':
+    resolution: {integrity: sha512-3lh5EZ3/x7mqcmhMcPeQNesUEP7cshw/xi2hiC7Agsv0MtFXaDuEYXSBafADmVjh04zKNQSbDoM3sLvnujHSiw==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@pnpm/exe.darwin-x64@12.31.0':
+    resolution: {integrity: sha512-n42JtIdYRR2a+hjSscRH18q0igZPhr5mX8DOyRpRBX48pRwgRftlarqQwZZQ4etadE17+NHJX3rlS77940fWCQ==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@pnpm/exe.freebsd-x64@12.31.0':
+    resolution: {integrity: sha512-7j5KJQBz5rlB4lmHP4IKdd598kUDSzyETEW7pUHMcqHTO5Ofwt461b4S8D0H4p2BNqL9k8PyYGJffl7elb+hZQ==}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@pnpm/exe.linux-arm64-musl@12.31.0':
+    resolution: {integrity: sha512-LNjpKM5x3Nu2LqIHfn1QBD6CssAPcpUeOlnwPW8+hTEl9SXm+X0GIm749YiI4e8ZEKCvUgnkJCtNjA3CRCMAlg==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@pnpm/exe.linux-arm64@12.31.0':
+    resolution: {integrity: sha512-zsHXvsTqMDcydOY6DGD4JeNqWJD74IGPk+UodofXCAqBQza1BKnatmJJgoryqP6Mspnc4+cIdGXSlykB4mwbHg==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-loong64@12.31.0':
+    resolution: {integrity: sha512-3t6Kf8E0i2BGAfuZrlDhW+ss66MhtCMvS0wN8F50FD/Mj6v/TjoVVnC0NW2XOYvjDDPIGnAcE18nYeHQQqo80w==}
+    cpu: [loong64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-ppc64@12.31.0':
+    resolution: {integrity: sha512-vThFJ1mSUaT0XpBKDk4/TPLU2pKI0KBH1psQx755ulvv5kQKBrzHbibSEV9+2FBIsAse/ZUELb5/Hf7sfvdNLQ==}
+    cpu: [ppc64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-riscv64@12.31.0':
+    resolution: {integrity: sha512-hbwxUdpoAvwvS4hGAXgKeaTZobHvE5UpuaMkuEN58x7hwAN/WgG0vm5kATtvfm0YCP+0lS0xn0u9QHrsyCFYzQ==}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-s390x@12.31.0':
+    resolution: {integrity: sha512-El49fqB5a4pHQXIf4eX+OzWb7+3ehVbiWBAkLp2eZVr3NDPbacR+2L8sC01nk+iljtypSTzOQcIxapMZuzV2Aw==}
+    cpu: [s390x]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.linux-x64-musl@12.31.0':
+    resolution: {integrity: sha512-50WiKd0HLE2qx21OzK+l1WBGOxJJlyE7d/Cg++UH6WLxIxptK7RNbHbF7pgz0qXtOtZP5pUKLf/W1CpK3iRlMg==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@pnpm/exe.linux-x64@12.31.0':
+    resolution: {integrity: sha512-FbXjzFxWxRxmNgeD6M6/YIHQuA+z3/hyvlPqCvrfe8aN0vekv+QUp7FrutIwqd2iqhOSuZWQHCTulRdCV/Qz6g==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@pnpm/exe.netbsd-x64@12.31.0':
+    resolution: {integrity: sha512-9ZUyCb9MhLbHXiug3cxupBccda4n8OBFzOEfEe50tC2DUmS6lrfpeznHsi0k5DrNMpW9zuQs46/dGoRnUdl1oQ==}
+    cpu: [x64]
+    os: [netbsd]
+
+  '@pnpm/exe.win32-arm64@12.31.0':
+    resolution: {integrity: sha512-wb17+z33doGg4urel6mlxqF+DeA7nuD05fgtRrXt+zDZeXDkyReEh5t16S4SiKt9bPcixhRO2CcxXkSlvpSkHA==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@pnpm/exe.win32-x64@12.31.0':
+    resolution: {integrity: sha512-Nhj88NukbtfxL4tkH7S050ALVyNWASRIUnWaWccd4QRcDEansWbirYajrm/FeZt+VLz4gmi9lUGNi78wl0vT6Q==}
+    cpu: [x64]
+    os: [win32]
+
+  pnpm@12.31.0:
+    resolution: {integrity: sha512-kM3+6MZe+YIIFSUmk7DKFNFrsVKD+1cp2Cs33DPEb2mg3CU5wMyop/c3paHiCjUdYwYRzggJUE+CTap+NvS50A==}
+    engines: {node: '>=18'}
+    hasBin: true
+
+snapshots:
+
+  '@pnpm/exe.android-arm64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.android-x64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.darwin-arm64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.darwin-x64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.freebsd-x64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.linux-arm64-musl@12.31.0':
+    optional: true
+
+  '@pnpm/exe.linux-arm64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.linux-loong64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.linux-ppc64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.linux-riscv64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.linux-s390x@12.31.0':
+    optional: true
+
+  '@pnpm/exe.linux-x64-musl@12.31.0':
+    optional: true
+
+  '@pnpm/exe.linux-x64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.netbsd-x64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.win32-arm64@12.31.0':
+    optional: true
+
+  '@pnpm/exe.win32-x64@12.31.0':
+    optional: true
+
+  pnpm@12.31.0:
+    optionalDependencies:
+      '@pnpm/exe.android-arm64': 12.31.0
+      '@pnpm/exe.android-x64': 12.31.0
+      '@pnpm/exe.darwin-arm64': 12.31.0
+      '@pnpm/exe.darwin-x64': 12.31.0
+      '@pnpm/exe.freebsd-x64': 12.31.0
+      '@pnpm/exe.linux-arm64': 12.31.0
+      '@pnpm/exe.linux-arm64-musl': 12.31.0
+      '@pnpm/exe.linux-loong64': 12.31.0
+      '@pnpm/exe.linux-ppc64': 12.31.0
+      '@pnpm/exe.linux-riscv64': 12.31.0
+      '@pnpm/exe.linux-s390x': 12.31.0
+      '@pnpm/exe.linux-x64': 12.31.0
+      '@pnpm/exe.linux-x64-musl': 12.31.0
+      '@pnpm/exe.netbsd-x64': 12.31.0
+      '@pnpm/exe.win32-arm64': 12.31.0
+      '@pnpm/exe.win32-x64': 12.31.0
+
+---
 lockfileVersion: '9.0'
 
 settings:
@@ -10,7 +187,7 @@ importers:
     dependencies:
       '@changesets/cli':
         specifier: ^2.29.8
-        version: 2.29.8(@types/node@25.2.3)
+        version: 2.29.8(@types/node@24.10.13)
     devDependencies:
       '@changesets/changelog-github':
         specifier: ^0.5.2
@@ -29,7 +206,7 @@ importers:
         version: 1.70.0
       oxlint-config-canonical:
         specifier: ^1.1.1
-        version: 1.1.1(eslint@9.39.2(jiti@2.7.0))(typescript@5.9.3)
+        version: 1.1.1(eslint@9.39.2(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
 
   packages/benchmark:
     dependencies:
@@ -41,21 +218,21 @@ importers:
         version: 8.22.0
       pg-promise:
         specifier: ^11.15.0
-        version: 11.15.0(pg-query-stream@4.12.0(pg@8.22.0))
+        version: 11.15.0(pg-query-stream@4.10.3(pg@8.22.0))
       postgres:
         specifier: ^3.4.7
         version: 3.4.8
       slonik:
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../slonik
 
   packages/driver:
     dependencies:
       '@slonik/types':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../types
       '@slonik/utilities':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../utilities
       roarr:
         specifier: ^7.21.7
@@ -68,14 +245,14 @@ importers:
         version: 2.0.0
       zod:
         specifier: ^3.25 || ^4
-        version: 4.3.5
+        version: 4.4.3
     devDependencies:
       '@types/node':
         specifier: ^24.10.13
         version: 24.10.13
       ava:
         specifier: ^6.4.1
-        version: 6.4.1(rollup@4.55.1)
+        version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       cspell:
         specifier: ^10.0.1
         version: 10.0.1
@@ -89,7 +266,7 @@ importers:
   packages/errors:
     dependencies:
       '@slonik/types':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../types
     devDependencies:
       '@standard-schema/spec':
@@ -100,7 +277,7 @@ importers:
         version: 24.10.13
       ava:
         specifier: ^6.4.1
-        version: 6.4.1(rollup@4.55.1)
+        version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       cspell:
         specifier: ^10.0.1
         version: 10.0.1
@@ -114,19 +291,19 @@ importers:
   packages/pg-driver:
     dependencies:
       '@slonik/driver':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../driver
       '@slonik/errors':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../errors
       '@slonik/sql-tag':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../sql-tag
       '@slonik/types':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../types
       '@slonik/utilities':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../utilities
       '@types/pg':
         specifier: ^8.16.0
@@ -145,14 +322,14 @@ importers:
         version: 3.0.4
       zod:
         specifier: ^3.25 || ^4
-        version: 4.3.5
+        version: 4.4.3
     devDependencies:
       '@types/node':
         specifier: ^24.10.13
         version: 24.10.13
       ava:
         specifier: ^6.4.1
-        version: 6.4.1(rollup@4.55.1)
+        version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       cspell:
         specifier: ^10.0.1
         version: 10.0.1
@@ -169,19 +346,19 @@ importers:
         specifier: ^1.9.0
         version: 1.9.0
       '@slonik/driver':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../driver
       '@slonik/errors':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../errors
       '@slonik/pg-driver':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../pg-driver
       '@slonik/sql-tag':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../sql-tag
       '@slonik/utilities':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../utilities
       '@standard-schema/spec':
         specifier: ^1.0.0
@@ -213,7 +390,7 @@ importers:
         version: 20.0.0
       ava:
         specifier: ^6.4.1
-        version: 6.4.1(rollup@4.55.1)
+        version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       cspell:
         specifier: ^10.0.1
         version: 10.0.1
@@ -246,7 +423,7 @@ importers:
         version: 4.3.6
     devDependencies:
       '@slonik/types':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../types
       '@standard-schema/spec':
         specifier: ^1.0.0
@@ -255,7 +432,7 @@ importers:
         specifier: ^24.10.13
         version: 24.10.13
       slonik:
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../slonik
       typescript:
         specifier: ^5.9.3
@@ -272,9 +449,9 @@ importers:
     devDependencies:
       ava:
         specifier: ^6.4.1
-        version: 6.4.1(rollup@4.55.1)
+        version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       slonik:
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../slonik
       tsimp:
         specifier: ^2.0.12
@@ -297,9 +474,9 @@ importers:
     devDependencies:
       ava:
         specifier: ^6.4.1
-        version: 6.4.1(rollup@4.55.1)
+        version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       slonik:
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../slonik
       tsimp:
         specifier: ^2.0.12
@@ -325,9 +502,9 @@ importers:
         version: 24.10.13
       ava:
         specifier: ^6.4.1
-        version: 6.4.1(rollup@4.55.1)
+        version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       slonik:
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../slonik
       tsimp:
         specifier: ^2.0.12
@@ -339,7 +516,7 @@ importers:
   packages/slonik-sql-tag-raw:
     dependencies:
       '@slonik/sql-tag':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../sql-tag
       roarr:
         specifier: ^7.21.7
@@ -350,9 +527,9 @@ importers:
         version: 24.10.13
       ava:
         specifier: ^6.4.1
-        version: 6.4.1(rollup@4.55.1)
+        version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       slonik:
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../slonik
       tsimp:
         specifier: ^2.0.12
@@ -364,10 +541,10 @@ importers:
   packages/sql-tag:
     dependencies:
       '@slonik/errors':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../errors
       '@slonik/types':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../types
       roarr:
         specifier: ^7.21.7
@@ -390,7 +567,7 @@ importers:
         version: 24.10.13
       ava:
         specifier: ^6.4.1
-        version: 6.4.1(rollup@4.55.1)
+        version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       cspell:
         specifier: ^10.0.1
         version: 10.0.1
@@ -405,20 +582,20 @@ importers:
     dependencies:
       zod:
         specifier: ^3.25 || ^4
-        version: 4.3.5
+        version: 4.4.3
 
   packages/types:
     dependencies:
       zod:
         specifier: ^3.25 || ^4
-        version: 4.3.5
+        version: 4.4.3
     devDependencies:
       '@types/node':
         specifier: ^24.10.13
         version: 24.10.13
       ava:
         specifier: ^6.4.1
-        version: 6.4.1(rollup@4.55.1)
+        version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       cspell:
         specifier: ^10.0.1
         version: 10.0.1
@@ -432,10 +609,10 @@ importers:
   packages/utilities:
     dependencies:
       '@slonik/errors':
-        specifier: workspace:^49.10.8
+        specifier: workspace:^49.18.1
         version: link:../errors
       '@slonik/types':
-        specifier: ^49.10.8
+        specifier: ^49.18.1
         version: link:../types
     devDependencies:
       '@slonik/test-ssls':
@@ -446,7 +623,7 @@ importers:
         version: 24.10.13
       ava:
         specifier: ^6.4.1
-        version: 6.4.1(rollup@4.55.1)
+        version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       cspell:
         specifier: ^10.0.1
         version: 10.0.1
@@ -1797,9 +1974,6 @@ packages:
   '@types/node@24.10.13':
     resolution: {integrity: sha512-oH72nZRfDv9lADUBSo104Aq7gPHpQZc4BTx38r9xf9pg5LfP6EzSyH2n7qFmmxRQXh7YlUXODcYsg6PuTDSxGg==}
 
-  '@types/node@25.2.3':
-    resolution: {integrity: sha512-m0jEgYlYz+mDJZ2+F4v8D1AyQb+QzsNqRuI7xg1VQX/KlKS0qT9r1Mo16yo5F/MtifXFgaofIFsdFMox2SxIbQ==}
-
   '@types/pg@8.16.0':
     resolution: {integrity: sha512-RmhMd/wD+CF8Dfo+cVIy3RR5cl8CyfXQ0tGgW6XBL8L4LM/UTEbNXYRbLwU6w+CgrKBNbrQWt4FUtTfaU5jSYQ==}
 
@@ -2305,6 +2479,7 @@ packages:
   eslint@9.39.2:
     resolution: {integrity: sha512-LEyamqS7W5HB3ujJyvi0HQK/dtVINZvd5mAAp9eT5S/ujByGjiZLCzPcHVzuXbpJDJF/cxwHlfceVUDZ2lnSTw==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    deprecated: This version is no longer supported. Please see https://eslint.org/version-support for other options.
     hasBin: true
     peerDependencies:
       jiti: '*'
@@ -3002,6 +3177,11 @@ packages:
   pg-protocol@1.15.0:
     resolution: {integrity: sha512-cq9sECI5s0+uPUXjbz8ioyPJni6RzsRib0US67i5IoTZKw8fNeYlVE7u8F4dG7vEJJtc5wdD1K189lCCUwqWTQ==}
 
+  pg-query-stream@4.10.3:
+    resolution: {integrity: sha512-h2utrzpOIzeT9JfaqfvBbVuvCfBjH86jNfVrGGTbyepKAIOyTfDew0lAt8bbJjs9n/I5bGDl7S2sx6h5hPyJxw==}
+    peerDependencies:
+      pg: ^8
+
   pg-query-stream@4.12.0:
     resolution: {integrity: sha512-H97oiVPQ0+eRqIFOeYMUnjDcv9od7vHHMjiVDAhg2SEzAUr3M/dT83UEV1B+fm+tcVnymI8j2LSp57/+yjF6Fg==}
     peerDependencies:
@@ -3610,9 +3790,6 @@ packages:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
 
-  zod@4.3.5:
-    resolution: {integrity: sha512-k7Nwx6vuWx1IJ9Bjuf4Zt1PEllcwe7cls3VNzm4CQ1/hgtFUK2bRNG3rvnpPUhFjmqJKAKtjV576KnUkHocg/g==}
-
   zod@4.3.6:
     resolution: {integrity: sha512-rftlrkhHZOcjDwkGlnUtZZkvaPHCsDATp4pGpuOOMDaTdDDXF91wuVDJoWoPsKX/3YPQ5fHuF3STjcYyKr+Qhg==}
 
@@ -3679,7 +3856,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@changesets/cli@2.29.8(@types/node@25.2.3)':
+  '@changesets/cli@2.29.8(@types/node@24.10.13)':
     dependencies:
       '@changesets/apply-release-plan': 7.0.14
       '@changesets/assemble-release-plan': 6.0.9
@@ -3695,7 +3872,7 @@ snapshots:
       '@changesets/should-skip-package': 0.1.2
       '@changesets/types': 6.1.0
       '@changesets/write': 0.4.0
-      '@inquirer/external-editor': 1.0.3(@types/node@25.2.3)
+      '@inquirer/external-editor': 1.0.3(@types/node@24.10.13)
       '@manypkg/get-packages': 1.1.3
       ansi-colors: 4.1.3
       ci-info: 3.9.0
@@ -4133,22 +4310,22 @@ snapshots:
   '@esbuild/win32-x64@0.27.2':
     optional: true
 
-  '@eslint-community/eslint-utils@4.10.1(eslint@9.39.2(jiti@2.7.0))':
+  '@eslint-community/eslint-utils@4.10.1(eslint@9.39.2(jiti@2.7.0)(supports-color@7.2.0))':
     dependencies:
-      eslint: 9.39.2(jiti@2.7.0)
+      eslint: 9.39.2(jiti@2.7.0)(supports-color@7.2.0)
       eslint-visitor-keys: 3.4.3
 
-  '@eslint-community/eslint-utils@4.9.1(eslint@9.39.2(jiti@2.7.0))':
+  '@eslint-community/eslint-utils@4.9.1(eslint@9.39.2(jiti@2.7.0)(supports-color@7.2.0))':
     dependencies:
-      eslint: 9.39.2(jiti@2.7.0)
+      eslint: 9.39.2(jiti@2.7.0)(supports-color@7.2.0)
       eslint-visitor-keys: 3.4.3
 
   '@eslint-community/regexpp@4.12.2': {}
 
-  '@eslint/config-array@0.21.2':
+  '@eslint/config-array@0.21.2(supports-color@7.2.0)':
     dependencies:
       '@eslint/object-schema': 2.1.7
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       minimatch: 3.1.5
     transitivePeerDependencies:
       - supports-color
@@ -4161,10 +4338,10 @@ snapshots:
     dependencies:
       '@types/json-schema': 7.0.15
 
-  '@eslint/eslintrc@3.3.6':
+  '@eslint/eslintrc@3.3.6(supports-color@7.2.0)':
     dependencies:
       ajv: 6.15.0
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       espree: 10.4.0
       globals: 14.0.0
       ignore: 5.3.2
@@ -4200,12 +4377,12 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@inquirer/external-editor@1.0.3(@types/node@25.2.3)':
+  '@inquirer/external-editor@1.0.3(@types/node@24.10.13)':
     dependencies:
       chardet: 2.1.1
       iconv-lite: 0.7.2
     optionalDependencies:
-      '@types/node': 25.2.3
+      '@types/node': 24.10.13
 
   '@isaacs/balanced-match@4.0.1': {}
 
@@ -4250,11 +4427,11 @@ snapshots:
       globby: 11.1.0
       read-yaml-file: 1.1.0
 
-  '@mapbox/node-pre-gyp@2.0.3':
+  '@mapbox/node-pre-gyp@2.0.3(supports-color@7.2.0)':
     dependencies:
       consola: 3.4.2
       detect-libc: 2.1.2
-      https-proxy-agent: 7.0.6
+      https-proxy-agent: 7.0.6(supports-color@7.2.0)
       node-fetch: 2.7.0
       nopt: 8.1.0
       semver: 7.7.3
@@ -4725,11 +4902,6 @@ snapshots:
     dependencies:
       undici-types: 7.16.0
 
-  '@types/node@25.2.3':
-    dependencies:
-      undici-types: 7.16.0
-    optional: true
-
   '@types/pg@8.16.0':
     dependencies:
       '@types/node': 24.10.13
@@ -4742,11 +4914,11 @@ snapshots:
 
   '@types/sinonjs__fake-timers@15.0.1': {}
 
-  '@typescript-eslint/project-service@8.61.1(typescript@5.9.3)':
+  '@typescript-eslint/project-service@8.61.1(supports-color@7.2.0)(typescript@5.9.3)':
     dependencies:
       '@typescript-eslint/tsconfig-utils': 8.61.1(typescript@5.9.3)
       '@typescript-eslint/types': 8.61.1
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       typescript: 5.9.3
     transitivePeerDependencies:
       - supports-color
@@ -4762,13 +4934,13 @@ snapshots:
 
   '@typescript-eslint/types@8.61.1': {}
 
-  '@typescript-eslint/typescript-estree@8.61.1(typescript@5.9.3)':
+  '@typescript-eslint/typescript-estree@8.61.1(supports-color@7.2.0)(typescript@5.9.3)':
     dependencies:
-      '@typescript-eslint/project-service': 8.61.1(typescript@5.9.3)
+      '@typescript-eslint/project-service': 8.61.1(supports-color@7.2.0)(typescript@5.9.3)
       '@typescript-eslint/tsconfig-utils': 8.61.1(typescript@5.9.3)
       '@typescript-eslint/types': 8.61.1
       '@typescript-eslint/visitor-keys': 8.61.1
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       minimatch: 10.2.5
       semver: 7.8.4
       tinyglobby: 0.2.17
@@ -4777,13 +4949,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/utils@8.61.1(eslint@9.39.2(jiti@2.7.0))(typescript@5.9.3)':
+  '@typescript-eslint/utils@8.61.1(eslint@9.39.2(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)':
     dependencies:
-      '@eslint-community/eslint-utils': 4.9.1(eslint@9.39.2(jiti@2.7.0))
+      '@eslint-community/eslint-utils': 4.9.1(eslint@9.39.2(jiti@2.7.0)(supports-color@7.2.0))
       '@typescript-eslint/scope-manager': 8.61.1
       '@typescript-eslint/types': 8.61.1
-      '@typescript-eslint/typescript-estree': 8.61.1(typescript@5.9.3)
-      eslint: 9.39.2(jiti@2.7.0)
+      '@typescript-eslint/typescript-estree': 8.61.1(supports-color@7.2.0)(typescript@5.9.3)
+      eslint: 9.39.2(jiti@2.7.0)(supports-color@7.2.0)
       typescript: 5.9.3
     transitivePeerDependencies:
       - supports-color
@@ -4793,9 +4965,9 @@ snapshots:
       '@typescript-eslint/types': 8.61.1
       eslint-visitor-keys: 5.0.1
 
-  '@vercel/nft@0.29.4(rollup@4.55.1)':
+  '@vercel/nft@0.29.4(rollup@4.55.1)(supports-color@7.2.0)':
     dependencies:
-      '@mapbox/node-pre-gyp': 2.0.3
+      '@mapbox/node-pre-gyp': 2.0.3(supports-color@7.2.0)
       '@rollup/pluginutils': 5.3.0(rollup@4.55.1)
       acorn: 8.15.0
       acorn-import-attributes: 1.9.5(acorn@8.15.0)
@@ -4918,9 +5090,9 @@ snapshots:
 
   async-sema@3.1.1: {}
 
-  ava@6.4.1(rollup@4.55.1):
+  ava@6.4.1(rollup@4.55.1)(supports-color@7.2.0):
     dependencies:
-      '@vercel/nft': 0.29.4(rollup@4.55.1)
+      '@vercel/nft': 0.29.4(rollup@4.55.1)(supports-color@7.2.0)
       acorn: 8.15.0
       acorn-walk: 8.3.4
       ansi-styles: 6.2.3
@@ -4937,7 +5109,7 @@ snapshots:
       common-path-prefix: 3.0.0
       concordance: 5.0.4
       currently-unhandled: 0.4.1
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       emittery: 1.2.0
       figures: 6.1.0
       globby: 14.1.0
@@ -5213,9 +5385,11 @@ snapshots:
     dependencies:
       time-zone: 1.0.0
 
-  debug@4.4.3:
+  debug@4.4.3(supports-color@7.2.0):
     dependencies:
       ms: 2.1.3
+    optionalDependencies:
+      supports-color: 7.2.0
 
   deep-is@0.1.4: {}
 
@@ -5289,10 +5463,10 @@ snapshots:
 
   escape-string-regexp@5.0.0: {}
 
-  eslint-plugin-perfectionist@5.9.1(eslint@9.39.2(jiti@2.7.0))(typescript@5.9.3):
+  eslint-plugin-perfectionist@5.9.1(eslint@9.39.2(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3):
     dependencies:
-      '@typescript-eslint/utils': 8.61.1(eslint@9.39.2(jiti@2.7.0))(typescript@5.9.3)
-      eslint: 9.39.2(jiti@2.7.0)
+      '@typescript-eslint/utils': 8.61.1(eslint@9.39.2(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
+      eslint: 9.39.2(jiti@2.7.0)(supports-color@7.2.0)
       natural-orderby: 5.0.0
     transitivePeerDependencies:
       - supports-color
@@ -5309,14 +5483,14 @@ snapshots:
 
   eslint-visitor-keys@5.0.1: {}
 
-  eslint@9.39.2(jiti@2.7.0):
+  eslint@9.39.2(jiti@2.7.0)(supports-color@7.2.0):
     dependencies:
-      '@eslint-community/eslint-utils': 4.10.1(eslint@9.39.2(jiti@2.7.0))
+      '@eslint-community/eslint-utils': 4.10.1(eslint@9.39.2(jiti@2.7.0)(supports-color@7.2.0))
       '@eslint-community/regexpp': 4.12.2
-      '@eslint/config-array': 0.21.2
+      '@eslint/config-array': 0.21.2(supports-color@7.2.0)
       '@eslint/config-helpers': 0.4.2
       '@eslint/core': 0.17.0
-      '@eslint/eslintrc': 3.3.6
+      '@eslint/eslintrc': 3.3.6(supports-color@7.2.0)
       '@eslint/js': 9.39.2
       '@eslint/plugin-kit': 0.4.1
       '@humanfs/node': 0.16.8
@@ -5326,7 +5500,7 @@ snapshots:
       ajv: 6.15.0
       chalk: 4.1.2
       cross-spawn: 7.0.6
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
       eslint-visitor-keys: 4.2.1
@@ -5546,10 +5720,10 @@ snapshots:
 
   has-flag@4.0.0: {}
 
-  https-proxy-agent@7.0.6:
+  https-proxy-agent@7.0.6(supports-color@7.2.0):
     dependencies:
       agent-base: 7.1.4
-      debug: 4.4.3
+      debug: 4.4.3(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
@@ -5880,9 +6054,9 @@ snapshots:
       '@oxfmt/binding-win32-ia32-msvc': 0.55.0
       '@oxfmt/binding-win32-x64-msvc': 0.55.0
 
-  oxlint-config-canonical@1.1.1(eslint@9.39.2(jiti@2.7.0))(typescript@5.9.3):
+  oxlint-config-canonical@1.1.1(eslint@9.39.2(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3):
     dependencies:
-      eslint-plugin-perfectionist: 5.9.1(eslint@9.39.2(jiti@2.7.0))(typescript@5.9.3)
+      eslint-plugin-perfectionist: 5.9.1(eslint@9.39.2(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
     transitivePeerDependencies:
       - eslint
       - supports-color
@@ -6001,12 +6175,12 @@ snapshots:
     dependencies:
       pg: 8.22.0
 
-  pg-promise@11.15.0(pg-query-stream@4.12.0(pg@8.22.0)):
+  pg-promise@11.15.0(pg-query-stream@4.10.3(pg@8.22.0)):
     dependencies:
       assert-options: 0.8.3
       pg: 8.16.3
       pg-minify: 1.8.0
-      pg-query-stream: 4.12.0(pg@8.22.0)
+      pg-query-stream: 4.10.3(pg@8.22.0)
       spex: 3.4.1
     transitivePeerDependencies:
       - pg-native
@@ -6014,6 +6188,11 @@ snapshots:
   pg-protocol@1.11.0: {}
 
   pg-protocol@1.15.0: {}
+
+  pg-query-stream@4.10.3(pg@8.22.0):
+    dependencies:
+      pg: 8.22.0
+      pg-cursor: 2.17.0(pg@8.22.0)
 
   pg-query-stream@4.12.0(pg@8.22.0):
     dependencies:
@@ -6545,8 +6724,6 @@ snapshots:
       yargs-parser: 21.1.1
 
   yocto-queue@0.1.0: {}
-
-  zod@4.3.5: {}
 
   zod@4.3.6: {}
 

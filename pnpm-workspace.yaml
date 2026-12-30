@@ -1,2 +1,7 @@
 packages:
   - "packages/*"
+allowBuilds:
+  esbuild: false
+# Use the packages of this repository instead of the versions that are published to npm.
+linkWorkspacePackages: true
+preferWorkspacePackages: true
