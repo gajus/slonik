@@ -1193,6 +1193,53 @@ export const createIntegrationTests = (
     await pool.end();
   });
 
+  for (const [description, thrownValue, expectedError] of [
+    ["an error", new TypeError("Cannot parse the value."), { message: "Cannot parse the value." }],
+    ["a string", "Cannot parse the value.", { message: "Type parser failed." }],
+    ["undefined", undefined, { message: "Type parser failed." }],
+  ] as const) {
+    test(`a stream fails if a type parser throws (${description})`, async (t) => {
+      const pool = await createPool(t.context.dsn, {
+        driverFactory,
+        typeParsers: [
+          {
+            name: "int4",
+            parse: (value) => {
+              if (value === "150") {
+                throw thrownValue;
+              }
+
+              return Number(value);
+            },
+          },
+        ],
+      });
+
+      await pool.transaction(async (transaction) => {
+        let rowCount = 0;
+
+        const error = await t.throwsAsync(
+          transaction.stream(sql.unsafe`SELECT generate_series(1, 300)`, async (stream) => {
+            for await (const row of stream) {
+              rowCount += row ? 1 : 0;
+            }
+          }),
+          expectedError,
+        );
+
+        t.is(error instanceof TypeError ? error : error?.cause, thrownValue);
+
+        // The stream fetches 100 rows at a time.
+        t.is(rowCount, 100);
+
+        // The stream is closed, and the transaction did not fail.
+        t.is(await transaction.oneFirst(sql.unsafe`SELECT 1`), 1);
+      });
+
+      await pool.end();
+    });
+  }
+
   test("combines sql tag type parsers with named prepared statements", async (t) => {
     const pool = await createPool(t.context.dsn, {
       driverFactory,

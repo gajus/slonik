@@ -795,6 +795,40 @@ export const createQueryOptionsTests = (
     await pool.end();
   });
 
+  test("ignores the rows that a stream receives after it is cancelled", async (t) => {
+    const pool = await createTestPool(t, {
+      typeParsers: [
+        {
+          name: "numeric",
+          parse: () => {
+            throw new Error("Cannot parse the value.");
+          },
+        },
+      ],
+    });
+
+    const pid = await getBackendPid(pool);
+
+    await t.throwsAsync(
+      pool.stream(
+        // The server returns the first row once it stops waiting for the second one.
+        sql.unsafe`
+          SELECT id::numeric, CASE WHEN id = 2 THEN pg_sleep(5) END
+          FROM generate_series(1, 2) AS id
+        `,
+        (stream) => {
+          stream.on("data", () => {});
+        },
+        { signal: abortAfter(200) },
+      ),
+      { instanceOf: StatementCancelledError },
+    );
+
+    t.is(await getBackendPid(pool), pid);
+
+    await pool.end();
+  });
+
   for (const [description, rowCount] of Object.entries({
     "all rows are received": 5,
     "more rows are available": 10_000,
