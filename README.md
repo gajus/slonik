@@ -746,7 +746,7 @@ declare function createPool(
  * @property minPoolSize Ensure that at least this many connections are available in the pool. (Default: 0)
  * @property password Overrides the password in the connection URI. Accepts a string, or a callback (sync or async) that is invoked for every new connection. See [Dynamic passwords](#dynamic-passwords).
  * @property poolName Human-readable identifier for distinguishing multiple pools within the same application, e.g. "read", "write", "replica-us-east-1".
- * @property queryRetryLimit Number of times a query failing with Transaction Rollback class error, that doesn't belong to a transaction, is retried. (Default: 5)
+ * @property queryRetryLimit Number of times to retry a query outside a transaction after a Transaction Rollback class error. (Default: 5) This option does not apply to streams. Retrying a transaction can still call the stream handler again.
  * @property queueTimeout Timeout (in milliseconds) after which an error ([`QueueTimeoutError`](#handling-queuetimeouterror)) is raised if the pool is full and no connection becomes available. The error is not retried (`connectionRetryLimit` applies to establishing a connection). Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 'DISABLE_TIMEOUT')
  * @property resetConnection Routine that is invoked to reset the connection after it is released. (Default: executes `DISCARD ALL`) See [Resetting connection state](#resetting-connection-state).
  * @property socketTimeout Timeout (in milliseconds) after which the connection is closed if the server does not send any data while a query is in progress, e.g. because a proxy stopped forwarding traffic without closing the connection. The query fails with [`SocketTimeoutError`](#handling-sockettimeouterror). See [Closing stalled connections](#closing-stalled-connections). Use 'DISABLE_TIMEOUT' constant to disable the timeout. (Default: 'DISABLE_TIMEOUT')
@@ -3227,6 +3227,8 @@ All standard EventEmitter methods are available: `on()`, `off()`, `once()`, `rem
 A single query (not part of a transaction) failing with a [Transaction Rollback](https://www.postgresql.org/docs/current/errcodes-appendix.html) class error is automatically retried.
 
 How many times it is retried is controlled by using the `queryRetryLimit` configuration (default: 5).
+
+`queryRetryLimit` does not apply to [streams](#stream). The handler may have already processed some rows. Retrying a transaction can still call the stream handler again.
 
 ## Utilities
 

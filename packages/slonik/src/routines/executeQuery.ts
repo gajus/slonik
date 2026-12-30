@@ -413,8 +413,8 @@ const executeQueryInternal = async (
           error.code.startsWith(TRANSACTION_ROLLBACK_ERROR_PREFIX) &&
           clientConfiguration.queryRetryLimit > 0;
 
-        // Transactions errors in queries that are part of a transaction are handled by the transaction/nestedTransaction functions
-        if (shouldRetry && !poolClientState.transactionId) {
+        // A stream handler may have already processed rows. Transactions handle their own retries.
+        if (shouldRetry && !stream && !poolClientState.transactionId) {
           // eslint-disable-next-line require-atomic-updates
           result = await retryQuery(
             connectionLogger,
