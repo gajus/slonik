@@ -348,6 +348,202 @@ describe("createConnectionLoaderClass", { sequential: true }, () => {
     });
   });
 
+  describe("when a sort value is NULL", () => {
+    const NickConnectionLoader = createConnectionLoaderClass({
+      query: sql.type(
+        z
+          .object({
+            id: z.number(),
+            name: z.string(),
+            nick: z.string().nullable(),
+          })
+          .strict(),
+      )`
+        SELECT
+          id,
+          name,
+          nick
+        FROM person_nick
+      `,
+    });
+
+    type NickOrderBy = Parameters<InstanceType<typeof NickConnectionLoader>["load"]>[0]["orderBy"];
+
+    beforeAll(async () => {
+      await pool.query(sql.unsafe`
+        CREATE TABLE IF NOT EXISTS person_nick (
+          id integer NOT NULL PRIMARY KEY,
+          name text NOT NULL,
+          nick text
+        );
+      `);
+
+      await pool.query(sql.unsafe`
+        INSERT INTO person_nick
+          (id, name, nick)
+        VALUES
+          (1, 'x', 'b'),
+          (2, 'x', NULL),
+          (3, 'y', 'a'),
+          (4, 'x', NULL),
+          (5, 'y', NULL),
+          (6, 'x', 'a'),
+          (7, 'y', 'b');
+      `);
+    });
+
+    afterAll(async () => {
+      await pool.query(sql.unsafe`
+        DROP TABLE IF EXISTS person_nick;
+      `);
+    });
+
+    const paginateForwards = async (orderBy: NickOrderBy, limit: number) => {
+      const loader = new NickConnectionLoader(pool);
+      const ids: number[] = [];
+      let cursor: null | string = null;
+
+      for (let page = 0; page < 20; page++) {
+        const result = await loader.load({ cursor, limit, orderBy });
+
+        ids.push(...getNodeIds(result.edges));
+
+        expect(result.pageInfo.hasPreviousPage).toEqual(page > 0);
+
+        if (!result.pageInfo.hasNextPage) {
+          break;
+        }
+
+        cursor = result.pageInfo.endCursor;
+      }
+
+      return ids;
+    };
+
+    const paginateBackwards = async (orderBy: NickOrderBy, limit: number) => {
+      const loader = new NickConnectionLoader(pool);
+      const ids: number[] = [];
+      let cursor: null | string = null;
+
+      for (let page = 0; page < 20; page++) {
+        const result = await loader.load({ cursor, limit, orderBy, reverse: true });
+
+        ids.unshift(...getNodeIds(result.edges));
+
+        expect(result.pageInfo.hasNextPage).toEqual(page > 0);
+
+        if (!result.pageInfo.hasPreviousPage) {
+          break;
+        }
+
+        cursor = result.pageInfo.startCursor;
+      }
+
+      return ids;
+    };
+
+    const expectEveryRowOnce = async (orderBy: NickOrderBy, expectedIds: number[]) => {
+      const loader = new NickConnectionLoader(pool);
+      const result = await loader.load({ orderBy });
+
+      expect(getNodeIds(result.edges)).toEqual(expectedIds);
+
+      for (let limit = 1; limit <= expectedIds.length + 1; limit++) {
+        expect(await paginateForwards(orderBy, limit), `forwards, limit ${limit}`).toEqual(
+          expectedIds,
+        );
+        expect(await paginateBackwards(orderBy, limit), `backwards, limit ${limit}`).toEqual(
+          expectedIds,
+        );
+      }
+    };
+
+    it("paginates with the NULL column first in ascending order", async () => {
+      await expectEveryRowOnce(
+        ({ id, nick }) => [
+          [nick, "ASC"],
+          [id, "ASC"],
+        ],
+        [3, 6, 1, 7, 2, 4, 5],
+      );
+    });
+
+    it("paginates with the NULL column first in descending order", async () => {
+      await expectEveryRowOnce(
+        ({ id, nick }) => [
+          [nick, "DESC"],
+          [id, "ASC"],
+        ],
+        [2, 4, 5, 1, 7, 3, 6],
+      );
+    });
+
+    it("paginates with the NULL column after another sort expression", async () => {
+      await expectEveryRowOnce(
+        ({ id, name, nick }) => [
+          [name, "ASC"],
+          [nick, "ASC"],
+          [id, "DESC"],
+        ],
+        [6, 1, 4, 2, 3, 7, 5],
+      );
+
+      await expectEveryRowOnce(
+        ({ id, name, nick }) => [
+          [name, "DESC"],
+          [nick, "DESC"],
+          [id, "ASC"],
+        ],
+        [5, 7, 3, 2, 4, 1, 6],
+      );
+    });
+
+    it("loads the rows after a cursor that points at a NULL value", async () => {
+      const loader = new NickConnectionLoader(pool);
+      const orderBy: NickOrderBy = ({ id, nick }) => [
+        [nick, "ASC"],
+        [id, "ASC"],
+      ];
+
+      const all = await loader.load({ orderBy });
+      const nullEdge = all.edges.find(({ node }) => node.id === 2);
+
+      const result = await loader.load({ cursor: nullEdge?.cursor, orderBy });
+
+      expect(getNodeIds(result.edges)).toEqual([4, 5]);
+    });
+
+    it("paginates with an expression that the schema does not describe", async () => {
+      await expectEveryRowOnce(
+        ({ id, nick }) => [
+          [sql.fragment`upper(${nick})`, "ASC"],
+          [id, "ASC"],
+        ],
+        [3, 6, 1, 7, 2, 4, 5],
+      );
+    });
+
+    it("does not check for NULL if the schema does not allow it", async () => {
+      const loader = new NickConnectionLoader(pool);
+      const orderBy: NickOrderBy = ({ id }) => [[id, "ASC"]];
+
+      const firstResult = await loader.load({ limit: 4, orderBy });
+
+      queries = [];
+
+      const secondResult = await loader.load({
+        cursor: firstResult.pageInfo.endCursor,
+        limit: 4,
+        orderBy,
+      });
+
+      expect(getNodeIds(secondResult.edges)).toEqual([5, 6, 7]);
+
+      // Otherwise, PostgreSQL 18 and older cannot use an index to find the next page.
+      expect(queries.filter((query) => query.sql.includes("IS NULL"))).toEqual([]);
+    });
+  });
+
   it("batches loaded records", async () => {
     const loader = new PersonConnectionLoader(pool);
 
