@@ -1,5 +1,12 @@
 # @slonik/benchmark
 
+## 49.18.1
+
+### Patch Changes
+
+- Updated dependencies [[`71f6289`](https://github.com/gajus/slonik/commit/71f62898cebf6338d3704031ede3f8417ac8b424)]:
+  - slonik@49.18.1
+
 ## 49.18.0
 
 ### Patch Changes

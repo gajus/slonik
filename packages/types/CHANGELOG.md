@@ -1,5 +1,7 @@
 # @slonik/types
 
+## 49.18.1
+
 ## 49.18.0
 
 ### Minor Changes

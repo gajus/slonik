@@ -1,5 +1,15 @@
 # @slonik/sql-tag
 
+## 49.18.1
+
+### Patch Changes
+
+- [#850](https://github.com/gajus/slonik/pull/850) [`f6dc4fb`](https://github.com/gajus/slonik/commit/f6dc4fb31e005f9ab31930b9f66f990c27661ccb) Thanks [@Sprayer115](https://github.com/Sprayer115)! - fix: interpolate bound values and offset placeholders in `sql.join` glue fragments.
+
+- Updated dependencies []:
+  - @slonik/errors@49.18.1
+  - @slonik/types@49.18.1
+
 ## 49.18.0
 
 ### Patch Changes
