@@ -1,5 +1,7 @@
 # @slonik/dataloaders
 
+## 49.18.2
+
 ## 49.18.1
 
 ### Patch Changes
