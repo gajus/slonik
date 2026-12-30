@@ -27,6 +27,68 @@ test("creates a list of values using glue", (t) => {
   });
 });
 
+test("interpolates bound values in glue", (t) => {
+  const query = sql.fragment`SELECT ${sql.join([1, 2, 3], sql.fragment` || ${"-"} || `)}`;
+
+  t.deepEqual(query, {
+    sql: "SELECT $slonik_1 || $slonik_2 || $slonik_3 || $slonik_4 || $slonik_5",
+    type: FragmentToken,
+    values: [1, "-", 2, "-", 3],
+  });
+});
+
+test("interpolates bound values in glue between fragments without values", (t) => {
+  const query = sql.fragment`SELECT ${sql.join(
+    [sql.fragment`a`, sql.fragment`b`],
+    sql.fragment` || ${"-"} || `,
+  )}`;
+
+  t.deepEqual(query, {
+    sql: "SELECT a || $slonik_1 || b",
+    type: FragmentToken,
+    values: ["-"],
+  });
+});
+
+test("offsets bound values in glue alongside surrounding parameters", (t) => {
+  const query = sql.fragment`SELECT ${"prefix"}, ${sql.join(
+    [sql.fragment`a(${1})`, sql.fragment`b(${2})`],
+    sql.fragment` || ${"-"} || ${"+"} || `,
+  )}, ${"suffix"}`;
+
+  t.deepEqual(query, {
+    sql: "SELECT $slonik_1, a($slonik_2) || $slonik_3 || $slonik_4 || b($slonik_5), $slonik_6",
+    type: FragmentToken,
+    values: ["prefix", 1, "-", "+", 2, "suffix"],
+  });
+});
+
+test("does not bind glue values for a single member", (t) => {
+  const query = sql.fragment`SELECT ${sql.join([1], sql.fragment` || ${"-"} || `)}`;
+
+  t.deepEqual(query, {
+    sql: "SELECT $slonik_1",
+    type: FragmentToken,
+    values: [1],
+  });
+});
+
+test("nests expressions with bound values in glue", (t) => {
+  const query = sql.fragment`SELECT ${sql.join(
+    [
+      sql.fragment`(${sql.join([1, 2], sql.fragment` || ${"-"} || `)})`,
+      sql.fragment`(${sql.join([3, 4], sql.fragment` || ${"+"} || `)})`,
+    ],
+    sql.fragment` || ${","} || `,
+  )}`;
+
+  t.deepEqual(query, {
+    sql: "SELECT ($slonik_1 || $slonik_2 || $slonik_3) || $slonik_4 || ($slonik_5 || $slonik_6 || $slonik_7)",
+    type: FragmentToken,
+    values: [1, "-", 2, ",", 3, "+", 4],
+  });
+});
+
 test("interpolates SQL tokens", (t) => {
   const query = sql.fragment`SELECT (${sql.join([1, sql.fragment`foo`, 3], sql.fragment`, `)})`;
 
