@@ -512,6 +512,36 @@ describe("createConnectionLoaderClass", { sequential: true }, () => {
 
       expect(getNodeIds(result.edges)).toEqual([4, 5]);
     });
+
+    it("paginates with an expression that the schema does not describe", async () => {
+      await expectEveryRowOnce(
+        ({ id, nick }) => [
+          [sql.fragment`upper(${nick})`, "ASC"],
+          [id, "ASC"],
+        ],
+        [3, 6, 1, 7, 2, 4, 5],
+      );
+    });
+
+    it("does not check for NULL if the schema does not allow it", async () => {
+      const loader = new NickConnectionLoader(pool);
+      const orderBy: NickOrderBy = ({ id }) => [[id, "ASC"]];
+
+      const firstResult = await loader.load({ limit: 4, orderBy });
+
+      queries = [];
+
+      const secondResult = await loader.load({
+        cursor: firstResult.pageInfo.endCursor,
+        limit: 4,
+        orderBy,
+      });
+
+      expect(getNodeIds(secondResult.edges)).toEqual([5, 6, 7]);
+
+      // Otherwise, PostgreSQL 18 and older cannot use an index to find the next page.
+      expect(queries.filter((query) => query.sql.includes("IS NULL"))).toEqual([]);
+    });
   });
 
   it("batches loaded records", async () => {

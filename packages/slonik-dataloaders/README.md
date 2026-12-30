@@ -99,6 +99,12 @@ const connection = await loader.load({
 });
 ```
 
+#### Sorting by columns that can be `NULL`
+
+Rows with a `NULL` sort value are returned where PostgreSQL places them by default, i.e. last for `ASC` and first for `DESC`.
+
+The schema of the query must allow `NULL` for the columns that can be `NULL`, e.g. `z.string().nullable()`. Otherwise, the rows with a `NULL` sort value can be missing from the pages that follow the first page. If the schema does not allow a column to be `NULL`, then the loader does not look for such rows, which lets PostgreSQL use an index to find the next page.
+
 #### Conditionally fetching edges and count based on requested fields
 
 In addition to the standard `edges` and `pageInfo` fields, each connection returned by the loader also includes a `count` field. This field reflects the total number of results that _would_ be returned if no limit was applied. In order to fetch both the edges and the count, the loader makes two separate database queries. However, the loader can determine whether it needs to request only one or both of the queries by looking at the GraphQL fields that were actually requested. To do this, we pass in the `GraphQLResolveInfo` parameter provided to every GraphQL resolver:

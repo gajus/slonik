@@ -3,6 +3,7 @@ import { batchQueries } from "../utilities/batchQueries.js";
 import { fromCursor } from "../utilities/fromCursor.js";
 import { getColumnIdentifiers } from "../utilities/getColumnIdentifiers.js";
 import { getRequestedFields } from "../utilities/getRequestedFields.js";
+import { isNullableExpression } from "../utilities/isNullableExpression.js";
 import { snakeCase } from "../utilities/snakeCase.js";
 import { toCursor } from "../utilities/toCursor.js";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
@@ -146,9 +147,20 @@ export const createConnectionLoaderClass = <T extends StandardSchemaV1>(config: 
                           // A comparison with NULL is never true, so the condition has to follow
                           // where the ORDER BY clause puts NULLs: last for ASC, first for DESC.
                           if (direction === (reverse ? "DESC" : "ASC")) {
-                            return value === null
-                              ? sql.fragment`FALSE`
-                              : sql.fragment`(${expression} > ${value} OR ${expression} IS NULL)`;
+                            if (value === null) {
+                              return sql.fragment`FALSE`;
+                            }
+
+                            // PostgreSQL 18 and older cannot use an index to find the first row after the
+                            // cursor if the condition includes IS NULL, even if the column is NOT NULL.
+                            return isNullableExpression(
+                              expression,
+                              query.parser,
+                              TABLE_ALIAS,
+                              columnNameTransformer,
+                            )
+                              ? sql.fragment`(${expression} > ${value} OR ${expression} IS NULL)`
+                              : sql.fragment`${expression} > ${value}`;
                           }
 
                           return value === null
