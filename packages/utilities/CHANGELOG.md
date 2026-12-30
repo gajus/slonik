@@ -1,5 +1,15 @@
 # @slonik/utilities
 
+## 49.18.1
+
+### Patch Changes
+
+- [#845](https://github.com/gajus/slonik/pull/845) [`9849156`](https://github.com/gajus/slonik/commit/98491565c0e88988e5dfdadd4570a4fd6668eca6) Thanks [@Sprayer115](https://github.com/Sprayer115)! - fix: `parseDsn` returns IPv6 hosts without brackets and `stringifyDsn` adds brackets to IPv6 hosts.
+
+- Updated dependencies []:
+  - @slonik/errors@49.18.1
+  - @slonik/types@49.18.1
+
 ## 49.18.0
 
 ### Minor Changes

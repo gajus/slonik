@@ -1,5 +1,18 @@
 # slonik
 
+## 49.18.1
+
+### Patch Changes
+
+- [#849](https://github.com/gajus/slonik/pull/849) [`71f6289`](https://github.com/gajus/slonik/commit/71f62898cebf6338d3704031ede3f8417ac8b424) Thanks [@BackendCat](https://github.com/BackendCat)! - fix: `queryRetryLimit` no longer applies to streams. Retrying a stream could send the same rows to the handler twice. Retrying a transaction can still call the stream handler again.
+
+- Updated dependencies [[`cbce1f4`](https://github.com/gajus/slonik/commit/cbce1f4bceb7877d6763abd5b6f9e1af24cc4380), [`9849156`](https://github.com/gajus/slonik/commit/98491565c0e88988e5dfdadd4570a4fd6668eca6), [`f6dc4fb`](https://github.com/gajus/slonik/commit/f6dc4fb31e005f9ab31930b9f66f990c27661ccb)]:
+  - @slonik/pg-driver@49.18.1
+  - @slonik/utilities@49.18.1
+  - @slonik/sql-tag@49.18.1
+  - @slonik/driver@49.18.1
+  - @slonik/errors@49.18.1
+
 ## 49.18.0
 
 ### Minor Changes

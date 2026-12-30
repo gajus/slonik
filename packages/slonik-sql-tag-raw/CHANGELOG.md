@@ -1,5 +1,12 @@
 # slonik-sql-tag-raw
 
+## 49.18.1
+
+### Patch Changes
+
+- Updated dependencies [[`f6dc4fb`](https://github.com/gajus/slonik/commit/f6dc4fb31e005f9ab31930b9f66f990c27661ccb)]:
+  - @slonik/sql-tag@49.18.1
+
 ## 49.18.0
 
 ### Minor Changes

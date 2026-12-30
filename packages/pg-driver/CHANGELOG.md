@@ -1,5 +1,18 @@
 # @slonik/pg-driver
 
+## 49.18.1
+
+### Patch Changes
+
+- [#848](https://github.com/gajus/slonik/pull/848) [`cbce1f4`](https://github.com/gajus/slonik/commit/cbce1f4bceb7877d6763abd5b6f9e1af24cc4380) Thanks [@BackendCat](https://github.com/BackendCat)! - fix: type parsers no longer receive the `NULL` elements and the nested arrays of an array. `ARRAY[1.5, NULL]::numeric[]` is `[1.5, null]` instead of `[1.5, NaN]`, and multidimensional arrays keep their dimensions.
+
+- Updated dependencies [[`9849156`](https://github.com/gajus/slonik/commit/98491565c0e88988e5dfdadd4570a4fd6668eca6), [`f6dc4fb`](https://github.com/gajus/slonik/commit/f6dc4fb31e005f9ab31930b9f66f990c27661ccb)]:
+  - @slonik/utilities@49.18.1
+  - @slonik/sql-tag@49.18.1
+  - @slonik/driver@49.18.1
+  - @slonik/errors@49.18.1
+  - @slonik/types@49.18.1
+
 ## 49.18.0
 
 ### Minor Changes
