@@ -228,6 +228,29 @@ const waitWhileFetchingRows = (
 };
 
 /**
+ * Makes a stream fail if a type parser throws. `pg-cursor` parses rows while the socket emits their data and does not
+ * catch the error, which would end the process.
+ */
+const catchTypeParserErrors = (queryStream: QueryStream) => {
+  const { handleDataRow } = queryStream;
+
+  queryStream.handleDataRow = (message: unknown) => {
+    // The rows that the server has already sent keep arriving after the stream is destroyed.
+    if (queryStream.destroyed) {
+      return;
+    }
+
+    try {
+      handleDataRow(message);
+    } catch (error) {
+      queryStream.destroy(
+        error instanceof Error ? error : new Error("Type parser failed.", { cause: error }),
+      );
+    }
+  };
+};
+
+/**
  * `pg` prepares a named statement the first time a connection uses it, and only executes it from then on. It does not
  * notice when the server deallocates the statement, after which executing it fails ("prepared statement … does not
  * exist"). This makes `pg` forget the statements once the server deallocates all of them, so that it prepares them again.
@@ -600,6 +623,8 @@ export const createPgDriverFactory = (): DriverFactory => {
 
             const startStream = (types?: CustomTypesConfig) => {
               const queryStream = new QueryStream(sql, values as unknown[], { types });
+
+              catchTypeParserErrors(queryStream);
 
               if (clientSocketTimeout) {
                 waitWhileFetchingRows(queryStream, clientSocketTimeout, statementTimeout);
