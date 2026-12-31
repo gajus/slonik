@@ -1,5 +1,18 @@
 # slonik
 
+## 49.18.3
+
+### Patch Changes
+
+- [#854](https://github.com/gajus/slonik/pull/854) [`3ed04f3`](https://github.com/gajus/slonik/commit/3ed04f37ecb7efce40461b7f1c1293de49a2a425) Thanks [@BackendCat](https://github.com/BackendCat)! - fix: a stream handler that throws synchronously no longer leaves the cursor open. The next query on the same connection waited for the cursor to close, e.g. in `pool.connect` or in a transaction.
+
+- Updated dependencies []:
+  - @slonik/driver@49.18.3
+  - @slonik/errors@49.18.3
+  - @slonik/pg-driver@49.18.3
+  - @slonik/sql-tag@49.18.3
+  - @slonik/utilities@49.18.3
+
 ## 49.18.2
 
 ### Patch Changes

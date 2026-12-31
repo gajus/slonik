@@ -1,5 +1,13 @@
 # @slonik/driver
 
+## 49.18.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @slonik/types@49.18.3
+  - @slonik/utilities@49.18.3
+
 ## 49.18.2
 
 ### Patch Changes
