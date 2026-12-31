@@ -95,6 +95,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - if: matrix.test_only == 'pg-integration'
+        name: prepare the images of the integration tests
+        run: |
+          docker pull postgres:14
+          docker build --tag slonik-ssl-test packages/test-ssls
       - name: setup node.js
         uses: actions/setup-node@v4
         with:

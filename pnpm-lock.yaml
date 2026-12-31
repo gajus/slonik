@@ -382,6 +382,9 @@ importers:
         specifier: ^4.3.6
         version: 4.3.6
     devDependencies:
+      '@slonik/test-ssls':
+        specifier: workspace:^
+        version: link:../test-ssls
       '@types/node':
         specifier: ^24.10.13
         version: 24.10.13
@@ -397,9 +400,6 @@ importers:
       expect-type:
         specifier: ^1.2.2
         version: 1.3.0
-      get-port:
-        specifier: ^7.1.0
-        version: 7.1.0
       sinon:
         specifier: ^21.0.0
         version: 21.0.1
@@ -2638,10 +2638,6 @@ packages:
   get-east-asian-width@1.4.0:
     resolution: {integrity: sha512-QZjmEOC+IT1uk6Rx0sX22V6uHWVwbdbxf1faPqJ1QhLdGgsRGCZoyaQBm/piRdJy/D2um6hM1UP7ZEeQ4EkP+Q==}
     engines: {node: '>=18'}
-
-  get-port@7.1.0:
-    resolution: {integrity: sha512-QB9NKEeDg3xxVwCCwJQ9+xycaz6pBB6iQ76wiWMl1927n0Kir6alPiP+yuiICLLU4jpMe08dXfpebuQppFA2zw==}
-    engines: {node: '>=16'}
 
   get-tsconfig@4.14.0:
     resolution: {integrity: sha512-yTb+8DXzDREzgvYmh6s9vHsSVCHeC0G3PI5bEXNBHtmshPnO+S5O7qgLEOn0I5QvMy6kpZN8K1NKGyilLb93wA==}
@@ -5660,8 +5656,6 @@ snapshots:
   get-caller-file@2.0.5: {}
 
   get-east-asian-width@1.4.0: {}
-
-  get-port@7.1.0: {}
 
   get-tsconfig@4.14.0:
     dependencies:
