@@ -63,6 +63,18 @@ export const createIntervalSqlFragment = (
     );
   }
 
+  // A Temporal.Duration has the fractions of a second in separate fields.
+  const {
+    microseconds = 0,
+    milliseconds = 0,
+    nanoseconds = 0,
+  } = token.interval as Record<string, number>;
+  const fraction = (milliseconds * 1e6 + microseconds * 1e3 + nanoseconds) / 1e9;
+
+  if (fraction !== 0) {
+    intervalInput.seconds = (intervalInput.seconds ?? 0) + fraction;
+  }
+
   const values: number[] = [];
 
   const intervalTokens: string[] = [];
