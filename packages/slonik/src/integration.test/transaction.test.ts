@@ -1,5 +1,4 @@
 import { createPool } from "../factories/createPool.js";
-import { createIntegrationTests } from "../helpers.test/createIntegrationTests.js";
 import { createTestRunner } from "../helpers.test/createTestRunner.js";
 import { sql } from "../index.js";
 import { createPgDriverFactory } from "@slonik/pg-driver";
@@ -7,8 +6,6 @@ import { createPgDriverFactory } from "@slonik/pg-driver";
 const driverFactory = createPgDriverFactory();
 
 const { test } = createTestRunner(driverFactory, "pg");
-
-createIntegrationTests(test, driverFactory);
 
 test("transaction events - emits commit event for successful transaction", async (t) => {
   const pool = await createPool(t.context.dsn, {

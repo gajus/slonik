@@ -1,66 +1,10 @@
 /* eslint-disable no-console */
 
+import { startTestContainer } from "../helpers.test/startTestContainer.js";
 import { BackendTerminatedUnexpectedlyError, createPool, sql } from "../index.js";
 import test from "ava";
-import getPort from "get-port";
-import { execSync, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { execSync } from "node:child_process";
 import { setTimeout } from "node:timers/promises";
-
-export const startTestContainer = async () => {
-  const dockerContainerName = `slonik-test-${randomUUID()}`;
-  const servicePort = await getPort();
-
-  const dockerArgs = [
-    "run",
-    "--name",
-    dockerContainerName,
-    "--rm",
-    "-e",
-    "POSTGRES_HOST_AUTH_METHOD=trust",
-    "-p",
-    servicePort + ":5432",
-    "postgres:14",
-    "-N 1000",
-  ];
-
-  const dockerProcess = spawn("docker", dockerArgs);
-
-  dockerProcess.on("error", (error) => {
-    console.error(error);
-  });
-
-  dockerProcess.stdout.on("data", (data) => {
-    console.log(data.toString());
-  });
-
-  dockerProcess.stderr.on("data", (data) => {
-    console.error(data.toString());
-  });
-
-  dockerProcess.on("exit", (code) => {
-    console.log(`Docker process exited with code ${code}`);
-  });
-
-  await new Promise((resolve) => {
-    dockerProcess.stdout.on("data", (data) => {
-      if (data.toString().includes("database system is ready to accept connections")) {
-        resolve(undefined);
-      }
-    });
-  });
-
-  await setTimeout(1_000);
-
-  const terminate = () => {
-    execSync(`docker kill ${dockerContainerName}`);
-  };
-
-  return {
-    dsn: `postgresql://postgres@localhost:${servicePort}/postgres`,
-    terminate,
-  };
-};
 
 /**
  * @see https://github.com/brianc/node-postgres/issues/3083
@@ -76,7 +20,7 @@ test("handles unexpected backend termination", async (t) => {
     return;
   }
 
-  const { dsn, terminate } = await startTestContainer();
+  const { dsn, terminate } = await startTestContainer("postgres:14");
 
   const pool = await createPool(dsn);
 

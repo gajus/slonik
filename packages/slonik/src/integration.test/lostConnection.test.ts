@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
 
+import { startTestContainer } from "../helpers.test/startTestContainer.js";
 import { createPool, sql } from "../index.js";
-import { startTestContainer } from "./termination.test.js";
 import test from "ava";
 import { execSync } from "node:child_process";
 
@@ -20,7 +20,7 @@ test("releases failed connections", async (t) => {
     return;
   }
 
-  const { dsn, terminate } = await startTestContainer();
+  const { dsn, terminate } = await startTestContainer("postgres:14");
 
   const pool = await createPool(dsn, {
     connectionRetryLimit: 1,

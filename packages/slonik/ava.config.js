@@ -11,7 +11,7 @@ export default () => {
   }
 
   if (TEST_ONLY === "pg-integration") {
-    files = ["src/integration.test/pg.test.ts"];
+    files = ["src/integration.test/*.test.ts"];
   }
 
   return {

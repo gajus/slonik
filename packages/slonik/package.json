@@ -48,12 +48,12 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@slonik/test-ssls": "workspace:^",
     "@types/node": "^24.10.13",
     "@types/sinon": "^20.0.0",
     "ava": "^6.4.1",
     "cspell": "^10.0.1",
     "expect-type": "^1.2.2",
-    "get-port": "^7.1.0",
     "sinon": "^21.0.0",
     "tsimp": "^2.0.12",
     "typescript": "^5.9.3"
