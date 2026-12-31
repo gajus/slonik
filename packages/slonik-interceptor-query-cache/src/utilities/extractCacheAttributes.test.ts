@@ -1,5 +1,6 @@
 import { extractCacheAttributes } from "./extractCacheAttributes.js";
 import test from "ava";
+import type { PrimitiveValueExpression } from "slonik";
 
 test("returns null when query does not contain cache attributes", (t) => {
   t.is(extractCacheAttributes("", []), null);
@@ -77,4 +78,23 @@ test("computes the body hash; comments do not affect the body hash", (t) => {
     ttl: 120,
     valueHash: "ccab0b28617f1f56",
   });
+});
+
+test("computes the parameter value hash of arrays that contain bigint values", (t) => {
+  const getValueHash = (values: readonly PrimitiveValueExpression[]) => {
+    return extractCacheAttributes("-- @cache-ttl 60", values)?.valueHash;
+  };
+
+  t.is(getValueHash([[1n, 2n]]), getValueHash([[1n, 2n]]));
+  t.not(getValueHash([[1n, 2n]]), getValueHash([[1n, 3n]]));
+  t.not(getValueHash([[1n]]), getValueHash([[1]]));
+  t.not(getValueHash([[1n]]), getValueHash([["1"]]));
+});
+
+test("computes the parameter value hash of many values that include a bigint value", (t) => {
+  const values = Array.from({ length: 17 }, (_, index) => {
+    return BigInt(index);
+  });
+
+  t.is(typeof extractCacheAttributes("-- @cache-ttl 60", values)?.valueHash, "string");
 });

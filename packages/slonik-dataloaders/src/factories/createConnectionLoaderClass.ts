@@ -309,15 +309,21 @@ export const createConnectionLoaderClass = <T extends StandardSchemaV1>(config: 
               ? getRequestedFields(info)
               : new Set(["edges", "pageInfo"]);
 
-            return JSON.stringify({
-              cursor,
-              limit,
-              offset,
-              orderBy: orderBy?.(columnIdentifiers),
-              requestedFields: Array.from(requestedFields),
-              reverse,
-              where: where?.(columnIdentifiers),
-            });
+            return JSON.stringify(
+              {
+                cursor,
+                limit,
+                offset,
+                orderBy: orderBy?.(columnIdentifiers),
+                requestedFields: Array.from(requestedFields),
+                reverse,
+                where: where?.(columnIdentifiers),
+              },
+              // JSON cannot represent a bigint. The object keeps `1n` different from `1` and `"1"`.
+              (key, value: unknown) => {
+                return typeof value === "bigint" ? { bigint: value.toString() } : value;
+              },
+            );
           },
         },
       );
