@@ -1,5 +1,13 @@
 # @slonik/sql-tag
 
+## 49.19.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @slonik/errors@49.19.0
+  - @slonik/types@49.19.0
+
 ## 49.18.3
 
 ### Patch Changes

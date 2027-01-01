@@ -1,5 +1,20 @@
 # slonik
 
+## 49.19.0
+
+### Minor Changes
+
+- [#857](https://github.com/gajus/slonik/pull/857) [`febd65f`](https://github.com/gajus/slonik/commit/febd65fcc2234c4ba4be891f303ed8cf3b7b1d91) Thanks [@gajus](https://github.com/gajus)! - add `settings` option to every query method, which changes memory and planner settings of the database for that query, e.g. `pool.any(query, { settings: { work_mem: "256MB" } })`. Supported settings are `hash_mem_multiplier`, `jit`, `maintenance_work_mem`, `max_parallel_workers_per_gather`, `random_page_cost` and `work_mem`.
+
+### Patch Changes
+
+- Updated dependencies [[`febd65f`](https://github.com/gajus/slonik/commit/febd65fcc2234c4ba4be891f303ed8cf3b7b1d91)]:
+  - @slonik/driver@49.19.0
+  - @slonik/pg-driver@49.19.0
+  - @slonik/errors@49.19.0
+  - @slonik/sql-tag@49.19.0
+  - @slonik/utilities@49.19.0
+
 ## 49.18.3
 
 ### Patch Changes
