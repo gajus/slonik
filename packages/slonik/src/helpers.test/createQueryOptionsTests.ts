@@ -19,7 +19,7 @@ import type {
 import { createSilentProxy } from "./createSilentProxy.js";
 import type { TestContextType } from "./createTestRunner.js";
 import { waitForConnectionRelease } from "./waitForConnectionRelease.js";
-import type { DriverFactory } from "@slonik/driver";
+import { type DriverFactory, querySettingNames } from "@slonik/driver";
 import type { ExecutionContext, TestFn } from "ava";
 import { getEventListeners } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
@@ -123,6 +123,21 @@ const getStatementTimeout = async (connection: CommonQueryMethods, options?: Que
   );
 };
 
+/**
+ * Returns the settings that apply to this query.
+ */
+const getSettings = async (connection: CommonQueryMethods, options?: QueryOptions) => {
+  return await connection.one(
+    sql.type(z.object({ jit: z.string(), timeout: z.string(), work_mem: z.string() }))`
+      SELECT
+        current_setting('jit') AS jit,
+        current_setting('statement_timeout') AS timeout,
+        current_setting('work_mem') AS work_mem
+    `,
+    options,
+  );
+};
+
 const getBackendPid = async (connection: CommonQueryMethods) => {
   return await connection.oneFirst(
     sql.type(z.object({ pid: z.number() }))`SELECT pg_backend_pid() AS pid`,
@@ -220,6 +235,198 @@ export const createQueryOptionsTests = (
       await pool.end();
     });
   }
+
+  for (const [scope, run] of Object.entries(scopes)) {
+    test(`settings of a query apply only to that query (${scope})`, async (t) => {
+      const pool = await createTestPool(t, { resetConnection: async () => {} });
+
+      const initialSettings = await getSettings(pool);
+
+      await run(pool, async (connection) => {
+        t.deepEqual(await getSettings(connection, { settings: { jit: false, work_mem: "64MB" } }), {
+          ...initialSettings,
+          jit: "off",
+          work_mem: "64MB",
+        });
+        // Restores one setting, changes another, and adds a third.
+        t.deepEqual(
+          await getSettings(connection, {
+            settings: { work_mem: 131_072 },
+            statementTimeout: 5_000,
+          }),
+          { ...initialSettings, timeout: "5s", work_mem: "128MB" },
+        );
+        t.deepEqual(await getSettings(connection, { statementTimeout: 5_000 }), {
+          ...initialSettings,
+          timeout: "5s",
+        });
+        t.deepEqual(await getSettings(connection, { settings: {} }), initialSettings);
+        t.deepEqual(
+          await getSettings(connection, { settings: { jit: undefined, work_mem: "64MB" } }),
+          { ...initialSettings, work_mem: "64MB" },
+        );
+        t.deepEqual(await getSettings(connection), initialSettings);
+        await getSettings(connection, { settings: { work_mem: "64MB" } });
+      });
+
+      t.deepEqual(await getSettings(pool), initialSettings);
+
+      await pool.end();
+    });
+  }
+
+  test("every supported setting can be changed for a query", async (t) => {
+    const pool = await createTestPool(t);
+
+    const settings = {
+      hash_mem_multiplier: 3.5,
+      jit: false,
+      maintenance_work_mem: "96MB",
+      max_parallel_workers_per_gather: 0,
+      random_page_cost: 1.1,
+      work_mem: "64MB",
+    };
+
+    t.deepEqual(Object.keys(settings), [...querySettingNames]);
+
+    t.deepEqual(
+      await pool.record(
+        sql.type(z.object({ key: z.string(), value: z.string() }))`
+          SELECT name AS key, current_setting(name) AS value
+          FROM pg_settings
+          WHERE name = ANY(${sql.array([...querySettingNames], "text")})
+        `,
+        { settings },
+      ),
+      {
+        hash_mem_multiplier: "3.5",
+        jit: "off",
+        maintenance_work_mem: "96MB",
+        max_parallel_workers_per_gather: "0",
+        random_page_cost: "1.1",
+        work_mem: "64MB",
+      },
+    );
+
+    await pool.end();
+  });
+
+  test("settings of a query apply to a stream", async (t) => {
+    const pool = await createTestPool(t);
+    const values: string[] = [];
+
+    await pool.stream(
+      sql.type(z.object({ work_mem: z.string() }))`SHOW work_mem`,
+      (stream) => {
+        stream.on("data", ({ data }) => {
+          values.push(data.work_mem);
+        });
+      },
+      { settings: { work_mem: "64MB" } },
+    );
+
+    t.deepEqual(values, ["64MB"]);
+
+    await pool.end();
+  });
+
+  test("settings of a query apply to a query that cannot run inside of a transaction", async (t) => {
+    const pool = await createTestPool(t);
+
+    await t.notThrowsAsync(
+      pool.query(sql.unsafe`CREATE INDEX CONCURRENTLY ON person (name)`, {
+        settings: { maintenance_work_mem: "128MB" },
+      }),
+    );
+
+    await pool.end();
+  });
+
+  test("settings of a query preserve the settings that a transaction uses", async (t) => {
+    const pool = await createTestPool(t);
+
+    await pool.transaction(async (transaction) => {
+      await transaction.query(sql.unsafe`SET LOCAL work_mem = '32MB'`);
+
+      t.is((await getSettings(transaction, { settings: { work_mem: "64MB" } })).work_mem, "64MB");
+      t.is((await getSettings(transaction)).work_mem, "32MB");
+
+      await t.throwsAsync(
+        transaction.transaction(async (nestedTransaction) => {
+          await nestedTransaction.query(sql.unsafe`SELECT 1 / 0`, {
+            settings: { work_mem: "64MB" },
+          });
+        }),
+      );
+
+      t.is((await getSettings(transaction)).work_mem, "32MB");
+    });
+
+    await pool.end();
+  });
+
+  test("the first query of a transaction can have settings and set the isolation level", async (t) => {
+    const pool = await createTestPool(t);
+
+    await t.notThrowsAsync(
+      pool.transaction(async (transaction) => {
+        await transaction.query(sql.unsafe`SET TRANSACTION ISOLATION LEVEL SERIALIZABLE`, {
+          settings: { work_mem: "64MB" },
+        });
+      }),
+    );
+
+    await pool.end();
+  });
+
+  test("a value that the database rejects does not change any settings", async (t) => {
+    const pool = await createTestPool(t);
+
+    await pool.connect(async (connection) => {
+      const initialSettings = await getSettings(connection);
+
+      for (const value of ["nonsense", "64MB'; SET jit = 'off", "\\'; SET jit = 'off"]) {
+        await t.throwsAsync(
+          getSettings(connection, {
+            settings: { work_mem: value },
+            statementTimeout: 5_000,
+          }),
+          { message: /invalid value for parameter "work_mem"/u },
+        );
+
+        t.deepEqual(await getSettings(connection), initialSettings);
+      }
+
+      // The active override must survive the failure to replace it.
+      await getSettings(connection, { settings: { jit: false } });
+      await t.throwsAsync(getSettings(connection, { settings: { work_mem: "nonsense" } }));
+      t.deepEqual(await getSettings(connection), initialSettings);
+    });
+
+    await pool.end();
+  });
+
+  test("rejects settings that are not supported", async (t) => {
+    const pool = await createTestPool(t);
+
+    for (const settings of [
+      { search_path: "foo" },
+      { statement_timeout: "5s" },
+      { "work_mem = '1MB'; --": "1MB" },
+      { work_mem: null },
+      { work_mem: Number.NaN },
+      { work_mem: {} },
+      null,
+      "work_mem",
+    ]) {
+      await t.throwsAsync(
+        pool.query(sql.unsafe`SELECT 1`, { settings } as unknown as QueryOptions),
+        { instanceOf: InvalidInputError },
+      );
+    }
+
+    await pool.end();
+  });
 
   test("statementTimeout of a query does not outlive the query if connections are not reset", async (t) => {
     const pool = await createTestPool(t, {

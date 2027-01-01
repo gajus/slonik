@@ -118,6 +118,7 @@ export type DriverNotice = {
  * Options for query execution.
  * @property name - Optional name for the prepared statement. When provided,
  *   PostgreSQL will create a named prepared statement that can be reused.
+ * @property settings - Optional settings of the database that apply to this query only.
  * @property signal - Optional signal that cancels the query when it is aborted.
  *   The query must then fail with `StatementCancelledError`, unless it has already completed.
  * @property statementTimeout - Optional timeout that applies to this query only.
@@ -127,6 +128,7 @@ export type DriverNotice = {
  */
 export type DriverQueryOptions = {
   readonly name?: string;
+  readonly settings?: DriverQuerySettings;
   readonly signal?: AbortSignal;
   readonly statementTimeout?: "DISABLE_TIMEOUT" | number;
   readonly typeParsers?: readonly DriverTypeParser[];
@@ -141,6 +143,51 @@ export type DriverQueryResult = {
   readonly rowCount: null | number;
   readonly rows: Array<Record<string, unknown>>;
 };
+
+/**
+ * Settings of the database that can be changed for a single query. Numbers use the base unit of the setting.
+ */
+export type DriverQuerySettings = {
+  /**
+   * How much more memory than `work_mem` hash-based operations can use, e.g. `2`.
+   */
+  readonly hash_mem_multiplier?: number | string;
+  /**
+   * Whether the query can be JIT compiled.
+   */
+  readonly jit?: boolean;
+  /**
+   * Memory that maintenance operations (e.g. `VACUUM` and `CREATE INDEX`) can use, e.g. `"1GB"`. Numbers are kilobytes.
+   */
+  readonly maintenance_work_mem?: number | string;
+  /**
+   * How many workers a `Gather` node can start. `0` disables parallel execution of the query.
+   */
+  readonly max_parallel_workers_per_gather?: number | string;
+  /**
+   * The planner's estimate of the cost of fetching a page non-sequentially, e.g. `1.1`.
+   */
+  readonly random_page_cost?: number | string;
+  /**
+   * Memory that each sort or hash operation of the query can use before it writes to temporary files, e.g. `"256MB"`.
+   * Numbers are kilobytes.
+   */
+  readonly work_mem?: number | string;
+};
+
+/**
+ * The names of the settings that `DriverQuerySettings` supports.
+ *
+ * Settings that affect permissions or the meaning of queries (e.g. `role` and `search_path`) must not be added.
+ */
+export const querySettingNames = [
+  "hash_mem_multiplier",
+  "jit",
+  "maintenance_work_mem",
+  "max_parallel_workers_per_gather",
+  "random_page_cost",
+  "work_mem",
+] as const satisfies ReadonlyArray<keyof DriverQuerySettings>;
 
 export interface DriverStream<T> extends Omit<Readable, "on" | typeof Symbol.asyncIterator> {
   [Symbol.asyncIterator]: () => AsyncIterableIterator<StreamDataEvent<T>>;

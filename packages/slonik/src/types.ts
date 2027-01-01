@@ -5,6 +5,7 @@ import type {
   DriverCommand,
   DriverFactory,
   DriverNotice,
+  DriverQuerySettings,
   DriverStream,
   DriverTypeParser,
 } from "@slonik/driver";
@@ -687,6 +688,10 @@ export type QueryId = string;
  * Options that apply to a single query.
  */
 export type QueryOptions = {
+  /**
+   * Settings of the database that apply only to this query, e.g. `{ work_mem: "256MB" }`.
+   */
+  readonly settings?: DriverQuerySettings;
   /**
    * Cancels the query when the signal is aborted. The query then fails with `StatementCancelledError`, unless it has
    * already completed.

@@ -493,7 +493,7 @@ export const createPgDriverFactory = (): DriverFactory => {
               values: values as readonly PrimitiveValueExpression[],
             };
 
-            const { name, signal, statementTimeout, typeParsers } = queryOptions ?? {};
+            const { name, settings, signal, statementTimeout, typeParsers } = queryOptions ?? {};
 
             const runStatement = async () => {
               const stopWaiting = clientSocketTimeout?.wait(statementTimeout);
@@ -529,11 +529,12 @@ export const createPgDriverFactory = (): DriverFactory => {
 
             try {
               result =
+                settings ||
                 signal ||
                 statementTimeout !== undefined ||
                 typeParsers?.length ||
                 !statementQueue.isIdle()
-                  ? await statementQueue.run({ signal, statementTimeout }, runStatement)
+                  ? await statementQueue.run({ settings, signal, statementTimeout }, runStatement)
                   : await runStatement();
             } catch (error) {
               throw wrapError(error, query);
@@ -563,7 +564,7 @@ export const createPgDriverFactory = (): DriverFactory => {
               values: values as readonly PrimitiveValueExpression[],
             };
 
-            const { signal, statementTimeout, typeParsers } = streamOptions ?? {};
+            const { settings, signal, statementTimeout, typeParsers } = streamOptions ?? {};
 
             let fields: readonly Field[] = [];
 
@@ -672,7 +673,7 @@ export const createPgDriverFactory = (): DriverFactory => {
             };
 
             // eslint-disable-next-line promise/prefer-await-to-then
-            statementQueue.run({ signal, statementTimeout }, runStream).catch((error) => {
+            statementQueue.run({ settings, signal, statementTimeout }, runStream).catch((error) => {
               transform.destroy(wrapError(error, query));
             });
 
