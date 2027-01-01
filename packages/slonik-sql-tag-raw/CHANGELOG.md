@@ -1,5 +1,12 @@
 # slonik-sql-tag-raw
 
+## 49.19.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @slonik/sql-tag@49.19.0
+
 ## 49.18.3
 
 ### Patch Changes

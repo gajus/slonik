@@ -1,5 +1,12 @@
 # @slonik/errors
 
+## 49.19.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @slonik/types@49.19.0
+
 ## 49.18.3
 
 ### Patch Changes
