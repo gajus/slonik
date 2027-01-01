@@ -57,6 +57,7 @@ export {
   type DriverFactory,
   type DriverNotice,
   type DriverQueryResult,
+  type DriverQuerySettings,
   type DriverStreamResult,
   type DriverTypeParser,
 } from "@slonik/driver";

@@ -16,6 +16,7 @@ import type {
   QueryResultRow,
   StreamResult,
 } from "../types.js";
+import { assertQuerySettings } from "./assertQuerySettings.js";
 import { assertTimeout } from "./assertTimeout.js";
 import { getDatabaseAttributes } from "./getDatabaseAttributes.js";
 import { getErrorAttributes } from "./getErrorAttributes.js";
@@ -188,6 +189,7 @@ const executeQueryInternal = async (
   }
 
   assertTimeout("statementTimeout", queryOptions?.statementTimeout, 1, InvalidInputError);
+  assertQuerySettings(queryOptions?.settings);
 
   const transactionStore = transactionContext.getStore();
 

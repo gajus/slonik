@@ -2702,6 +2702,7 @@ This eliminates repeated allocations without requiring you to manually extract s
 
 Every query method accepts options that apply only to that query:
 
+- `settings` – [settings of the database](#changing-the-settings-of-a-query) that apply to the query, e.g. `{ work_mem: "256MB" }`.
 - `signal` – an [`AbortSignal`](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal) that [cancels the query](#cancelling-a-query).
 - `statementTimeout` – timeout (in milliseconds) after which database is instructed to abort the query. Overrides [`statementTimeout`](#default-timeouts) of the pool. Use `'DISABLE_TIMEOUT'` constant to disable the timeout.
 
@@ -2718,6 +2719,38 @@ Slonik changes the `statement_timeout` setting before the query, and restores it
 
 > [!WARNING]
 > If you connect to the database through a pooler that assigns connections to transactions (e.g. PgBouncer with `pool_mode = transaction`), then use `statementTimeout` only for queries that are a part of a transaction. Otherwise, the query and the setting can end up using different connections, and the timeout can apply to queries of other clients.
+
+#### Changing the settings of a query
+
+Use `settings` to change how much memory a query can use, or how the database plans it, without changing the settings of the whole pool, e.g.
+
+```ts
+await pool.any(sql.unsafe`SELECT * FROM generate_report()`, {
+  settings: {
+    jit: false,
+    work_mem: "256MB",
+  },
+});
+
+await pool.query(sql.unsafe`CREATE INDEX CONCURRENTLY ON person (name)`, {
+  settings: {
+    maintenance_work_mem: "1GB",
+  },
+});
+```
+
+| Setting                                                                                                                                       | Example   |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| [`hash_mem_multiplier`](https://www.postgresql.org/docs/current/runtime-config-resource.html#GUC-HASH-MEM-MULTIPLIER)                         | `2`       |
+| [`jit`](https://www.postgresql.org/docs/current/runtime-config-query.html#GUC-JIT)                                                            | `false`   |
+| [`maintenance_work_mem`](https://www.postgresql.org/docs/current/runtime-config-resource.html#GUC-MAINTENANCE-WORK-MEM)                       | `"1GB"`   |
+| [`max_parallel_workers_per_gather`](https://www.postgresql.org/docs/current/runtime-config-resource.html#GUC-MAX-PARALLEL-WORKERS-PER-GATHER) | `0`       |
+| [`random_page_cost`](https://www.postgresql.org/docs/current/runtime-config-query.html#GUC-RANDOM-PAGE-COST)                                  | `1.1`     |
+| [`work_mem`](https://www.postgresql.org/docs/current/runtime-config-resource.html#GUC-WORK-MEM)                                               | `"256MB"` |
+
+Slonik throws `InvalidInputError` if you use any other setting. Memory that is specified as a number is in kilobytes. `work_mem` limits each sort and hash operation, i.e. a single query can use a multiple of it.
+
+Settings are changed and restored the same way as the [timeout of a query](#changing-the-timeout-of-a-query), i.e. they take the same round trips (one to change all of them, and one to restore them), and the same warning applies to connection poolers.
 
 #### Cancelling a query
 

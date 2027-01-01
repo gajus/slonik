@@ -1,4 +1,4 @@
-import type { StatementTimeout } from "./createStatementTimeoutOverride.js";
+import type { StatementTimeout } from "./createSettingsOverride.js";
 import { SocketTimeoutError } from "@slonik/errors";
 import type { Socket } from "node:net";
 import type { Client } from "pg";
