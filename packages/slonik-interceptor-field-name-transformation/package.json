@@ -23,7 +23,7 @@
   "scripts": {
     "build": "rm -fr ./dist && tsc",
     "lint": "tsc --noEmit",
-    "test": "ava --verbose --serial"
+    "test": "npm run build && ava --verbose --serial"
   },
   "dependencies": {
     "camelcase": "^8.0.0"
@@ -31,21 +31,14 @@
   "devDependencies": {
     "ava": "^6.4.1",
     "slonik": "^49.18.3",
-    "tsimp": "^2.0.12",
     "typescript": "^5.9.3"
   },
   "peerDependencies": {
     "slonik": ">=45.0.0"
   },
   "ava": {
-    "extensions": [
-      "ts"
-    ],
     "files": [
-      "src/**/*.test.ts"
-    ],
-    "nodeArguments": [
-      "--import=tsimp"
+      "dist/**/*.test.js"
     ]
   },
   "engines": {
