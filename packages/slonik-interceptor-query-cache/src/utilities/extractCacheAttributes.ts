@@ -31,6 +31,16 @@ const getBodyHash = (sql: string, strippedSql: string): string => {
 };
 
 /**
+ * JSON cannot represent a bigint. The object keeps the hash of `1n` different from the hashes of
+ * `1` and `"1"`; plain objects cannot be bound as values.
+ */
+const stringifyValues = (values: readonly PrimitiveValueExpression[]): string => {
+  return JSON.stringify(values, (key, value: unknown) => {
+    return typeof value === "bigint" ? { bigint: value.toString() } : value;
+  });
+};
+
+/**
  * Fast serialization for primitive values.
  * For small arrays, avoids JSON.stringify overhead.
  */
@@ -61,14 +71,14 @@ const serializeValues = (values: readonly PrimitiveValueExpression[]): string =>
         result += "b" + value;
       } else {
         // Fallback for Buffer or other types
-        return JSON.stringify(values);
+        return stringifyValues(values);
       }
     }
 
     return result;
   }
 
-  return JSON.stringify(values);
+  return stringifyValues(values);
 };
 
 export type ExtractedCacheAttributes = {

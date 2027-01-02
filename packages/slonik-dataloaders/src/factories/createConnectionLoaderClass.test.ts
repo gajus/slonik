@@ -223,6 +223,19 @@ describe("createConnectionLoaderClass", { sequential: true }, () => {
     expect(getNodeIds(c.edges)).toEqual([3, 4]);
   });
 
+  it("loads records with where expressions that bind bigint values", async () => {
+    const loader = new PersonConnectionLoader(pool);
+    const results = await Promise.all(
+      [1n, 2n].map((personId) => {
+        return loader.load({
+          where: ({ id }) => sql.fragment`${id} = ${personId}`,
+        });
+      }),
+    );
+
+    expect(results.map(({ edges }) => getNodeIds(edges))).toEqual([[1], [2]]);
+  });
+
   it("loads records with LIMIT", async () => {
     const loader = new PersonConnectionLoader(pool);
     const result = await loader.load({
