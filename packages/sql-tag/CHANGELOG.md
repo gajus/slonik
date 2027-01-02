@@ -1,5 +1,15 @@
 # @slonik/sql-tag
 
+## 49.19.1
+
+### Patch Changes
+
+- [#860](https://github.com/gajus/slonik/pull/860) [`986d9fe`](https://github.com/gajus/slonik/commit/986d9fe93b53531c6adeb490800681a4d137b422) Thanks [@BackendCat](https://github.com/BackendCat)! - fix: `sql.interval` no longer drops the milliseconds, microseconds and nanoseconds of a `Temporal.Duration`. `Temporal.Duration.from("PT0.25S")` was sent as an interval of zero seconds.
+
+- Updated dependencies []:
+  - @slonik/errors@49.19.1
+  - @slonik/types@49.19.1
+
 ## 49.19.0
 
 ### Patch Changes

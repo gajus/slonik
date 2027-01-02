@@ -223,16 +223,16 @@ importers:
         specifier: ^3.4.7
         version: 3.4.8
       slonik:
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../slonik
 
   packages/driver:
     dependencies:
       '@slonik/types':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../types
       '@slonik/utilities':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../utilities
       roarr:
         specifier: ^7.21.7
@@ -266,7 +266,7 @@ importers:
   packages/errors:
     dependencies:
       '@slonik/types':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../types
     devDependencies:
       '@standard-schema/spec':
@@ -291,19 +291,19 @@ importers:
   packages/pg-driver:
     dependencies:
       '@slonik/driver':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../driver
       '@slonik/errors':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../errors
       '@slonik/sql-tag':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../sql-tag
       '@slonik/types':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../types
       '@slonik/utilities':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../utilities
       '@types/pg':
         specifier: ^8.16.0
@@ -346,19 +346,19 @@ importers:
         specifier: ^1.9.0
         version: 1.9.0
       '@slonik/driver':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../driver
       '@slonik/errors':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../errors
       '@slonik/pg-driver':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../pg-driver
       '@slonik/sql-tag':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../sql-tag
       '@slonik/utilities':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../utilities
       '@standard-schema/spec':
         specifier: ^1.0.0
@@ -423,7 +423,7 @@ importers:
         version: 4.3.6
     devDependencies:
       '@slonik/types':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../types
       '@standard-schema/spec':
         specifier: ^1.0.0
@@ -432,7 +432,7 @@ importers:
         specifier: ^24.10.13
         version: 24.10.13
       slonik:
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../slonik
       typescript:
         specifier: ^5.9.3
@@ -451,7 +451,7 @@ importers:
         specifier: ^6.4.1
         version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       slonik:
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../slonik
       typescript:
         specifier: ^5.9.3
@@ -473,7 +473,7 @@ importers:
         specifier: ^6.4.1
         version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       slonik:
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../slonik
       tsimp:
         specifier: ^2.0.12
@@ -501,7 +501,7 @@ importers:
         specifier: ^6.4.1
         version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       slonik:
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../slonik
       tsimp:
         specifier: ^2.0.12
@@ -513,7 +513,7 @@ importers:
   packages/slonik-sql-tag-raw:
     dependencies:
       '@slonik/sql-tag':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../sql-tag
       roarr:
         specifier: ^7.21.7
@@ -526,7 +526,7 @@ importers:
         specifier: ^6.4.1
         version: 6.4.1(rollup@4.55.1)(supports-color@7.2.0)
       slonik:
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../slonik
       tsimp:
         specifier: ^2.0.12
@@ -538,10 +538,10 @@ importers:
   packages/sql-tag:
     dependencies:
       '@slonik/errors':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../errors
       '@slonik/types':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../types
       roarr:
         specifier: ^7.21.7
@@ -606,10 +606,10 @@ importers:
   packages/utilities:
     dependencies:
       '@slonik/errors':
-        specifier: workspace:^49.19.0
+        specifier: workspace:^49.19.1
         version: link:../errors
       '@slonik/types':
-        specifier: ^49.19.0
+        specifier: ^49.19.1
         version: link:../types
     devDependencies:
       '@slonik/test-ssls':
