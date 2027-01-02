@@ -1,5 +1,16 @@
 # @slonik/pg-driver
 
+## 49.19.1
+
+### Patch Changes
+
+- Updated dependencies [[`986d9fe`](https://github.com/gajus/slonik/commit/986d9fe93b53531c6adeb490800681a4d137b422)]:
+  - @slonik/sql-tag@49.19.1
+  - @slonik/driver@49.19.1
+  - @slonik/errors@49.19.1
+  - @slonik/types@49.19.1
+  - @slonik/utilities@49.19.1
+
 ## 49.19.0
 
 ### Minor Changes
