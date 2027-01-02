@@ -74,6 +74,32 @@ test("creates an interval from a Temporal.Duration-like object with zero values 
   });
 });
 
+test("includes the fractions of a second of a Temporal.Duration", (t) => {
+  const fields = {
+    days: 0,
+    hours: 0,
+    microseconds: 3,
+    milliseconds: 2,
+    minutes: 0,
+    months: 0,
+    nanoseconds: 4,
+    seconds: 1,
+    weeks: 0,
+    years: 0,
+  };
+
+  // The fields of a real Temporal.Duration are not enumerable.
+  const duration = {} as Parameters<typeof sql.interval>[0];
+
+  for (const [name, value] of Object.entries(fields)) {
+    Object.defineProperty(duration, name, { value });
+  }
+
+  const query = sql.fragment`SELECT ${sql.interval(duration)}`;
+
+  t.deepEqual(query.values, [0, 0, 0, 0, 0, 0, 1.002_003_004]);
+});
+
 test("throws if contains unknown properties", (t) => {
   const error = t.throws(() => {
     sql.fragment`SELECT ${sql.interval({
