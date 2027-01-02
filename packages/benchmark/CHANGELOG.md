@@ -1,5 +1,12 @@
 # @slonik/benchmark
 
+## 49.19.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - slonik@49.19.2
+
 ## 49.19.1
 
 ### Patch Changes

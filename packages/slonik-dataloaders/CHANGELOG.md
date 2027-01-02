@@ -1,5 +1,11 @@
 # @slonik/dataloaders
 
+## 49.19.2
+
+### Patch Changes
+
+- [#859](https://github.com/gajus/slonik/pull/859) [`3381951`](https://github.com/gajus/slonik/commit/338195188a5befff190f85096780467ae3883162) Thanks [@Ibrahem-al](https://github.com/Ibrahem-al)! - fix: do not throw "Do not know how to serialize a BigInt" when a cached query binds an array of `bigint` values (or more than 16 values including a `bigint`), or when the `where` or `orderBy` expression of a connection loader binds a `bigint` value.
+
 ## 49.19.1
 
 ## 49.19.0
